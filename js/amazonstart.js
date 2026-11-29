@@ -5,6 +5,7 @@
    - Keine Belohnung (Punkte, Rabatte, Abzeichen) fürs Kaufen über die App. Kein Aufruf, Links als Lesezeichen zu speichern.
    - Keine Produkte, keine Preise, keine Nachbildung der Amazon-App: nur Startknöpfe und eine Suche.
    Google Play (Ads-Richtlinie): Hinweis ist als Werbung erkennbar, leicht wegzuschicken, nur über den Knopf klickbar.
+   3.62.0: Karte steht ganz oben auf „Heute“ (Mo 29.11.2026).
    Zähler: amz_start_open:<ort>, amz_start_go:<kategorie|suche>, amz_hide, fly_*:amz_fly (über Papillon). */
 (function () {
   'use strict';
@@ -51,7 +52,7 @@
     const c = $('amazonStart');
     if (c) {
       c.classList.toggle('hidden', hidden() || !S().onboarded);
-      if (!c.dataset.on) { c.dataset.on = '1'; c.innerHTML = '<div class="row between" style="gap:10px"><div><div class="eyebrow" style="margin:0">🛒 Amazon-Start <span class="ad-note">Werbung</span></div><div style="font-size:18px;margin-top:4px">Nicht nur Geschenke – auch der Alltag.</div></div><button type="button" class="pill-btn small primary" data-amz>Los ›</button></div><p class="about" style="font-size:16px;color:var(--text-muted);margin:8px 0 0">Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.</p>'; c.querySelector('[data-amz]').onclick = () => sheet('heute'); }
+      if (!c.dataset.on) { c.dataset.on = '1'; c.innerHTML = '<div class="row between" style="gap:10px"><div><div class="eyebrow" style="margin:0;font-size:20px">🛒 Amazon-Start <span class="ad-note">Werbung</span></div></div><button type="button" class="pill-btn small primary" data-amz>Los ›</button></div><p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 0">Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.</p>'; c.querySelector('[data-amz]').onclick = () => sheet('heute'); }
     }
     if (!$('amzTile')) { const g = document.querySelector('.tile[data-go="gift"]'); if (g) { const t = document.createElement('button'); t.type = 'button'; t.className = 'tile'; t.id = 'amzTile'; t.innerHTML = '<span class="tile-i">🛒</span><span class="tile-t">Amazon-Start</span>'; t.onclick = () => sheet('wir'); g.after(t); } }
   }
