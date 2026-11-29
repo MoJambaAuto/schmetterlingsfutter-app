@@ -5,6 +5,9 @@
    - Der Paar-Code besteht aus einer Paar-ID (kennt der Dienst) und einem Geheimnis (kennt nur das Paar).
    Speicher: Cloudflare D1 (SQLite). Alles Unbenutzte wird nach 180 Tagen gelöscht, Nachrichten nach 30 Tagen. */
 
+import { Spielraum, raumEingang, raumLeeren } from './spielraum.js';
+export { Spielraum };
+
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_BODY = 96 * 1024;        // Bytes je Anfrage (Kritzel-Grüße als kleine PNGs)
 const MAX_HASHES = 400;            // Hashes je Deck
@@ -359,6 +362,7 @@ async function handle(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(req, env) });
   if (url.pathname.startsWith('/umzug/')) return umzug(url, req, env);
+  if (url.pathname === '/raum') return raumEingang(req, env); /* 3.66.0: Echtzeit-Spielraum (WebSocket) */
   if (req.method === 'GET') {
     if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'schmetterlingsfutter-relay', time: now() }, 200, req, env);
     if (url.pathname === '/push/key') return json({ key: pushReady(env) ? env.VAPID_PUBLIC : '' }, 200, req, env);
@@ -470,6 +474,7 @@ async function handle(req, env, ctx) {
       env.DB.prepare('DELETE FROM push_subs WHERE pair_id = ?').bind(a.pair.id),
       env.DB.prepare('DELETE FROM pairs WHERE id = ?').bind(a.pair.id)
     ]);
+    if (ctx) ctx.waitUntil(raumLeeren(env, a.pair.id)); /* 3.66.0: Spielraum mitlöschen */
     return json({ ok: true }, 200, req, env);
   }
   /* ---- Mitteilungen: Push-Adresse dieses Geräts merken oder vergessen ---- */
