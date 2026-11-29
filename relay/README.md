@@ -104,3 +104,13 @@ Solange der Dienst `/stats` nicht kennt, sammelt die App die Summen bis zu acht 
 - `POST /buehne/mine` / `POST /buehne/delete` `{key, id}` – eigene Werke (inkl. `offer` = Nachricht von uns)
 
 `key` = zufälliger Geräteschlüssel aus der App; gespeichert wird nur `keyHash` (SHA-256, gekürzt). Moderation: `node relay/scripts/buehne.mjs` (siehe Kopf der Datei). Test: `node relay/test/buehne.test.mjs`.
+
+## Spielraum – Echtzeit für Spiele zu zweit (ab 3.66.0)
+
+WebSocket `GET /raum?p=<Paar-ID>` (nur von den erlaubten App-Adressen), danach `hello {pair, dev, token}` – Prüfung gegen die Tabelle `pairs` wie überall. Je Paar ein Durable Object (`relay/src/spielraum.js`, SQLite-Speicher, Hibernation).
+- `live {body}`: Zwischenbilder (Würfelfall) nur an den Partner reichen, nichts gespeichert. `msg {body, gid?}`: an den Partner und mit `gid` als letzter Stand des Spiels ablegen (höchstens 8, 30 Tage). `snap` beim Anmelden liefert die abgelegten Stände (Wiederherstellung). `ping` → `pong` automatisch.
+- Alles verschlüsselt (gleiche Schlüssel wie die Nachrichten), der Dienst sieht nur Zufallsbytes. Bremsen: 120 Nachrichten/s und 40 Ablagen/min je Verbindung, 24 000 Zeichen je Block.
+- „Verbindung trennen“ löscht den Raum mit. Der alte Weg (Postfach, Abfragen) bleibt unverändert und ist die Notlösung.
+- Kosten: Cloudflare Workers Free reicht zum Start (Durable Objects mit SQLite erlaubt; WebSocket-Nachrichten zählen 20:1; developers.cloudflare.com/durable-objects/platform/pricing/). Live-Frames schreiben keine Zeilen.
+- Veröffentlichen: gehört zu `wrangler deploy` (Migration `v1` legt die Klasse an) – kein D1-Schritt nötig.
+- Tests: `node relay/test/raum.test.mjs`; App Ende-zu-Ende mit zwei Browser-Handys: `node test/spielraum-e2e.mjs` (beides gegen `wrangler dev --var DEV:1`).

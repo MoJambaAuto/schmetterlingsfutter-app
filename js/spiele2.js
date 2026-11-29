@@ -42,7 +42,7 @@
     markRead(g.id);
     if (g.mine && !g.annc && !g.n) { delete store()[g.id]; return; } // kennt der Schatz noch nicht
     g.ab = true; g.dup = 1; g.finished = true; g.turn = 'done'; g.winner = null; g.n += 100; g.updated = Date.now();
-    if (on()) P().send({ t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1, dup: 1, live: true }).catch(() => {});
+    if (on()) sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1, dup: 1, live: true }).catch(() => {});
   }
   function dedupe(kind) {
     const rs = Object.values(store()).filter((x) => x.kind === kind && live2(x)).sort(newer);
@@ -125,6 +125,7 @@
   function newGame(kind, again) {
     const K = KINDS[kind];
     /* 3.48.3: Läuft schon ein Spiel über zwei Handys, geht es dort weiter (selbst dran: spielen, sonst live zuschauen) – kein zweites daneben */
+    if (on() && E()) E().probe(); /* 3.66.0: Stand aus dem Spielraum holen, falls dieses Handy ihn nicht kennt */
     const r = relayRun(kind); if (r) { open(r.id); if (again && !r.mine) L.toast(K.icon + ' ' + you() + ' hat schon ein neues Spiel gestartet'); return; }
     let mode = on() ? K.def : 'pass'; let prize = '';
     /* 3.46.0: ein Spiel an einem Handy blockiert keinen Start über zwei Handys – 3.48.3: ein neues Spiel ersetzt es aber */
@@ -157,7 +158,7 @@
         if (mode === 'relay') {
           /* 3.48.3: kurz abholen – hat der Schatz gerade selbst eins gestartet, spielt ihr das */
           go.disabled = true;
-          try { await Promise.race([P().pull(true, true), new Promise((res) => setTimeout(res, 2500))]); } catch (e) {}
+          try { await Promise.race([Promise.all([P().pull(true, true), E() ? E().probe() : null]), new Promise((res) => setTimeout(res, 2500))]); } catch (e) {}
           if (!go.isConnected) return; // Fenster inzwischen geschlossen
           const r2 = relayRun(kind); if (r2) { L.closeSheet(); open(r2.id); L.toast(K.icon + ' ' + you() + ' hat schon ein neues Spiel gestartet'); return; }
         }
@@ -172,12 +173,41 @@
   }
   function shuffle(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 
+  /* 3.66.0: Schnellspur. Jeder Zug geht weiter auf dem sicheren Weg (Postfach im Relay) und ZUSÄTZLICH sofort über die Echtzeit-Verbindung,
+     die zugleich den letzten Stand ablegt (Wiederherstellung). „by“ = Rolle des Absenders (a/b); ältere Apps ignorieren das Feld.
+     Kommt ein Zug zweimal an (Echtzeit + Postfach), gilt er einmal: ältere oder gleiche Zugnummer wird verworfen. */
+  const E = () => window.LZEZ;
+  function sendGame(g, o) {
+    o.by = g.me;
+    if (E() && E().ready()) E().keep(g.id, o);
+    return P().send(o);
+  }
+  function liveObj(g, op, ev) { const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; if (ev) o.ev = ev; return o; }
+  /* Verlorene/neue Handys: letzten Stand aus dem Spielraum zurückholen (nur laufende Spiele mit bekannter Rolle, nie beendete) */
+  function recoverGame(obj, own) {
+    if (!KINDS[obj.k] || typeof obj.id !== 'string' || obj.id.length > 40 || !Number.isInteger(obj.n) || !obj.st || typeof obj.st !== 'object') return;
+    if (obj.by !== 'a' && obj.by !== 'b') return;
+    if (obj.ab || obj.dup || obj.turn === 'done' || !['a', 'b'].includes(obj.turn)) return;
+    const gs = store(); if (gs[obj.id] || !on() || relayRun(obj.k)) return;
+    const me = own ? obj.by : (obj.by === 'a' ? 'b' : 'a');
+    gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', mine: me === 'a', me, turn: obj.turn, n: obj.n, prize: String(obj.prize || '').slice(0, 60), created: Date.now(), updated: Date.now(), st: obj.st, winner: null, annc: 1 };
+    L.save(); if (G()) G().renderHub(); if (P()) P().renderAll(); L.toast(KINDS[obj.k].icon + ' ' + KINDS[obj.k].title + ': Spielstand wiederhergestellt');
+  }
+  /* Nicht gesendete Züge (Funkloch) gehen von selbst raus, sobald wieder Verbindung da ist – nicht erst beim erneuten Öffnen */
+  let retrying = false;
+  async function retryUnsent() {
+    if (retrying || !on() || (P().online && !P().online())) return; retrying = true;
+    try { for (const g of Object.values(store())) { if (g.unsent && g.mode === 'relay' && !g.ab) { g.n--; g.unsent = false; await commit(g); } } } finally { retrying = false; }
+  }
+  window.addEventListener('online', () => setTimeout(retryUnsent, 800));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(retryUnsent, 800); });
+
   /* ---------- Zug abschließen ---------- */
   async function commit(g, opts) {
     g.n++; g.updated = Date.now(); L.save(); livePending = null; /* echter Zug ersetzt wartende Live-Stände */
     if (g.mode === 'relay') {
       /* 3.48.3: eigenes Spiel geht als 'new', bis eine Sendung angekommen ist – sonst legt die App des Schatzes es nie an */
-      try { await P().send({ t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: g.turn, prize: g.prize, winner: g.winner || null, op: g.n === 1 || (g.mine && !g.annc) ? 'new' : 'move' }); g.annc = 1; g.unsent = false; L.save(); }
+      try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: g.turn, prize: g.prize, winner: g.winner || null, op: g.n === 1 || (g.mine && !g.annc) ? 'new' : 'move' }); g.annc = 1; g.unsent = false; L.save(); }
       catch (e) { L.toast('Senden fehlgeschlagen – der Zug ist gespeichert, nochmal öffnen und erneut senden'); g.unsent = true; L.save(); }
     }
     if (g.turn === 'done') finish(g);
@@ -189,7 +219,7 @@
   async function announce(g) {
     if (g.mode !== 'relay' || !on() || g.n) return;
     g.n = 1; g.updated = Date.now(); annP[g.id] = 1; L.save();
-    try { await P().send({ t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'new', live: true }); g.annc = 1; }
+    try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'new', live: true }); g.annc = 1; }
     catch (e) { g.unsent = true; }
     delete annP[g.id]; L.save();
     if (g.annc && curId === g.id && live2(g)) sendQuiet(g, 'watch'); // erst jetzt kennt der Schatz das Spiel
@@ -645,14 +675,19 @@
   /* 3.47.1: Live-Stände nie stapeln – höchstens einer unterwegs, einer wartet (der neueste); bei langsamem Netz entfallen Zwischenstände statt nachzuhängen */
   let livePending = null, liveSending = false;
   async function livePump() { if (liveSending || !livePending) return; liveSending = true; const o = livePending; livePending = null; try { await P().send(o); } catch (e) {} liveSending = false; livePump(); }
-  function liveSend(g, ev) { if (g && g.mode === 'relay' && g.watchUntil > Date.now() && g.turn !== 'done') sendQuiet(g, 'live', ev); }
+  function liveSend(g, ev) {
+    if (!g || g.mode !== 'relay' || g.turn === 'done') return;
+    if (E() && E().partnerOnline()) { E().live(liveObj(g, 'live', ev)); return; } /* 3.66.0: Schnellspur – kommt sofort an, ohne „Zuschauen“-Meldung */
+    if (g.watchUntil > Date.now()) sendQuiet(g, 'live', ev);
+  }
   function liveStart(g) {
     liveStop(null); if (!g || g.mode !== 'relay' || g.turn === 'done' || !on()) return;
+    if (E()) E().start(); /* 3.66.0 */
     if (!annP[g.id]) sendQuiet(g, 'watch'); /* 3.48.3: läuft die Ankündigung noch, meldet announce() das Zuschauen danach */ watchT = setInterval(() => { const x = store()[curId]; if (x && x.turn !== 'done' && document.visibilityState === 'visible') sendQuiet(x, 'watch'); }, 60000);
-    pollT = setInterval(() => { const x = store()[curId]; if (!x || x.turn === 'done') return; if (document.visibilityState === 'visible') P().pull(true, true); }, 2500);
+    let tick = 0; pollT = setInterval(() => { const x = store()[curId]; if (!x || x.turn === 'done') return; if (E() && E().ready() && (++tick % 8)) return; /* 3.66.0: mit Echtzeit nur noch alle 20 s zur Sicherheit */ if (document.visibilityState === 'visible') P().pull(true, true); }, 2500);
     P().pull(true, true);
   }
-  function liveStop(g) { if (pollT) clearInterval(pollT); if (watchT) clearInterval(watchT); pollT = watchT = null; if (g && g.mode === 'relay' && g.turn !== 'done') sendQuiet(g, 'unwatch'); }
+  function liveStop(g) { if (E() && g !== null) E().stop(); if (pollT) clearInterval(pollT); if (watchT) clearInterval(watchT); pollT = watchT = null; if (g && g.mode === 'relay' && g.turn !== 'done') sendQuiet(g, 'unwatch'); }
   document.addEventListener('visibilitychange', () => { const g = store()[curId]; if (!g || g.mode !== 'relay' || g.turn === 'done') return; sendQuiet(g, document.visibilityState === 'visible' ? 'watch' : 'unwatch'); if (document.visibilityState === 'visible') P().pull(true, true); });
   async function liveGot(obj) {
     const g = store()[obj.id]; if (!g || g.mode !== 'relay') return false;
@@ -706,7 +741,7 @@
     C('g2_abort:' + g.kind + ':' + g.mode);
     if (sendIt) {
       g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; g.n += 100; g.updated = Date.now(); L.save();
-      try { await P().send({ t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1 }); }
+      try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1 }); }
       catch (e) { L.toast('Konnte ' + you() + ' nicht Bescheid geben – bei dir ist das Spiel beendet'); }
     } else delete store()[g.id];
     (S().inbox || []).forEach((m) => { if (m.t === 'spiel' && m.gid === g.id) m.read = true; });
@@ -804,6 +839,21 @@
   if (P()) {
     P().on('spiel', received);
     P().inboxType('spiel', { icon: '🎲', meta: 'Spiel – antippen', open: (m) => open(m.gid) });
+  }
+  /* 3.66.0: Nachrichten aus der Echtzeit-Verbindung laufen durch dieselbe Prüfung wie die aus dem Postfach */
+  const snapN = {};
+  if (E()) {
+    E().onMsg((obj, meta) => {
+      if (!obj || obj.t !== 'spiel') return;
+      const known = !!store()[obj.id];
+      if (meta.snap) { snapN[obj.id] = Math.max(snapN[obj.id] || 0, obj.n || 0); if (!known) recoverGame(obj, meta.own); else if (!meta.own) received(obj); return; }
+      received(obj);
+    });
+    /* Der Raum kennt von einem Spiel nichts oder nur einen älteren Stand (Zug fiel in ein Funkloch): eigenen Stand nachlegen – nie einen älteren darüber */
+    E().onReady(() => {
+      Object.values(store()).forEach((g) => { if (g.mode === 'relay' && live2(g) && g.n > 0 && !g.unsent && (snapN[g.id] || 0) < g.n) E().keep(g.id, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: g.winner || null, op: 'move', by: g.me }); });
+      Object.keys(snapN).forEach((k) => delete snapN[k]); retryUnsent();
+    });
   }
   /* 3.48.3: beim Start aufräumen, was ältere Versionen doppelt angelegt haben: je Spielart bleibt das neueste Spiel über zwei Handys
      (auf beiden Handys dasselbe) und das zuletzt gespielte an einem Handy */

@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.66.0', items: ['⚡ Spiele zu zweit in Echtzeit: Züge und Würfel kommen sofort beim Schatz an – und der Spielstand geht nicht mehr verloren'] },
     { v: '3.65.0', items: ['💎 Neu unter „Empfehlungen“: Geschenkdiamant – ein echter Diamant mit eurer Botschaft (Werbung)'] },
     { v: '3.64.0', items: ['🎨 Neu unter „Empfehlungen“: MyHappyMoments – aus euren Fotos werden Kunstportraits auf Postern und Tassen (Werbung)'] },
     { v: '3.63.0', items: ['🦋 Aus dem „Amazon-Start“ wird das Love-Cockpit: kleine Geschenke für euch zwei, von Papillon gebracht (Werbung). Eine schmale Zeile steht ganz oben auf „Heute“, außerdem über „Frag Papillon“ und unter „Wir“'] },

@@ -1,0 +1,9 @@
+{
+  // PROTOTYP Spielraum (Echtzeit-Kopplung). Getrennt vom Live-Dienst in ../relay – berührt ihn nicht.
+  // Noch NICHT veröffentlicht. Lokal: npx wrangler dev --port 8788
+  "name": "schmetterlingsfutter-spielraum-proto",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": { "bindings": [{ "name": "RAUM", "class_name": "Spielraum" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Spielraum"] }]
+}
