@@ -15,6 +15,7 @@
 
   /* ---------- Was es alles gibt: [Gruppe, Symbol, Titel, Suchwörter, Antwort (nur wo nötig), Sprung] ---------- */
   const ITEMS = [
+    ['Love-Cockpit', '🦋', 'Love-Cockpit: Geschenk aussuchen bei Amazon', 'love cockpit geschenk geschenke schenken amazon kaufen bestellen ueberraschung verwoehnen liebe praesent einkaufen', 'Werbung · Kleine Geschenke sind greifbare Liebe.', () => { if (window.LZA) window.LZA.sheet('frag'); }], /* 3.63.0 */
     ['Spielen', '🎤', 'Bühne: Liebesgedichte lesen, applaudieren und selbst vortragen (Open Mic)', 'bühne buehne open mic gedicht gedichte poesie poet dichter lyrik vortragen veröffentlichen applaus jury wettbewerb gedicht der woche', '', () => { if (window.LZBU) window.LZBU.open(); }],
     ['Spielen', '🎁', 'Gedicht als Geschenk: Tasse, Karte, Poster, T-Shirt mit Gedicht', 'gedicht tasse spruch tasse poster karte tshirt t-shirt wandtattoo kissen leinwand gravur geschenk bedrucken eigener text', '', () => { if (window.LZBU) window.LZBU.open('beste'); }],
     ['Spielen', '🛍️', 'Poesie-Shop: Klassiker fertig auf Tasse, Shirt, Hoodie kaufen', 'shop poesie shop spreadshop tasse shirt hoodie kaufen goethe heine rilke merch fertig bestellen', '', () => { window.open('https://schmetterlingsfutter-poesie.myspreadshop.de/all', '_blank', 'noopener'); }],
@@ -115,7 +116,7 @@
   ];
 
   /* Gruppen = Reiter der Leiste (3.43.0), in dieser Reihenfolge */
-  const GROUPS = ['Schicken', 'Spielen', 'Post', 'Wir', 'Einstellungen'];
+  const GROUPS = ['Love-Cockpit', 'Schicken', 'Spielen', 'Post', 'Wir', 'Einstellungen'];
 
   /* ---------- Verstehen: Umlaute glätten, Füllwörter weg, Tippfehler verzeihen ---------- */
   const norm = (s) => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -152,7 +153,7 @@
       const inp = sh.querySelector('#fragQ'), out = sh.querySelector('#fragOut');
       function draw() {
         const q = inp.value.trim(); let html = '';
-        if (!q) { let g = ''; ITEMS.slice().sort((x, y) => GROUPS.indexOf(x[0]) - GROUPS.indexOf(y[0])).forEach((it) => { if (it[0] !== g) { g = it[0]; html += '<div class="eyebrow frag-g">' + esc(g) + '</div>'; } html += row(it); }); }
+        if (!q) { let g = ''; ITEMS.slice().sort((x, y) => (x[0] === 'Love-Cockpit' ? -2 : GROUPS.indexOf(x[0])) - (y[0] === 'Love-Cockpit' ? -2 : GROUPS.indexOf(y[0]))).forEach((it) => { if (it[0] !== g) { g = it[0]; html += '<div class="eyebrow frag-g">' + esc(g) + '</div>'; } html += row(it); }); }
         else {
           const hits = search(q);
           clearTimeout(missT); if (!hits.length && window.LZS) missT = setTimeout(() => { window.LZS.count('frag_miss'); window.LZS.term('frag', q); }, 2500);

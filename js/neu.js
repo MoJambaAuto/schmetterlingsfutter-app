@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.63.0', items: ['🦋 Aus dem „Amazon-Start“ wird das Love-Cockpit: kleine Geschenke für euch zwei, von Papillon gebracht (Werbung). Eine schmale Zeile steht ganz oben auf „Heute“, außerdem über „Frag Papillon“ und unter „Wir“'] },
     { v: '3.62.0', items: ['🛒 Der Amazon-Start steht jetzt ganz oben auf „Heute“ (Werbung, jederzeit ausblendbar)'] },
     { v: '3.61.0', items: ['🛒 Neu: Amazon-Start – von hier aus lässt sich alles bei Amazon bestellen, nicht nur Geschenke (Werbung, Karte auf „Heute“ und unter „Wir“)', '⭐ Wünsche aus der Love Map: „Bei Amazon suchen“ gleich in der Liste'] },
     { v: '3.60.0', items: ['💬 Papillons Fund jeden Tag aufs Handy: WhatsApp- und Telegram-Kanal direkt auf „Heute“', '⚙️ In den Einstellungen: Papillon folgen – alle Kanäle an einer Stelle'] },
