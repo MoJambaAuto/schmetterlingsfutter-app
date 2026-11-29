@@ -11,6 +11,7 @@ const MAX_EVENTS = 200;
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/test') return new Response(TESTSEITE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     const m = /^\/raum\/([A-Za-z0-9]{8,40})$/.exec(url.pathname);
     if (!m) return new Response('not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
@@ -83,3 +84,22 @@ export class Spielraum {
   async webSocketClose(ws) { try { ws.close(); } catch (e) {} this.others(ws, { t: "presence", online: this.online(ws) }); }
   async webSocketError(ws) { await this.webSocketClose(ws); }
 }
+
+/* Messseite: auf zwei Geräten mit gleichem Code öffnen. Gerät A misst die Hin- und Rückzeit über den Raum (A → Raum → B → Raum → A). */
+const TESTSEITE = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Spielraum-Messung</title>
+<body style="font:20px system-ui;margin:16px;max-width:560px"><h2>Spielraum-Messung</h2>
+<p>Code: <input id=c size=10 value="test0001"> Rolle: <button id=a>A: messen</button> <button id=b>B: antworten</button></p><pre id=o style="font-size:18px;white-space:pre-wrap">bereit</pre>
+<script>
+const o=document.getElementById('o'),log=t=>o.textContent=t;
+function conn(role){const code=document.getElementById('c').value.replace(/[^A-Za-z0-9]/g,'')+'xxxxxxxx';
+const ws=new WebSocket(location.origin.replace('http','ws')+'/raum/'+code.slice(0,16));const dev='d'+role,tok='t'+code;
+ws.onopen=()=>ws.send(JSON.stringify({t:'hello',dev,token:tok,lastSeq:0}));return ws}
+document.getElementById('b').onclick=()=>{const ws=conn('B');log('B wartet … (Seite offen lassen)');
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='live'&&m.body.startsWith('p:'))ws.send(JSON.stringify({t:'live',body:'r'+m.body.slice(1)}))}};
+document.getElementById('a').onclick=()=>{const ws=conn('A');const rt=[];let n=0;
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='snap')log('A verbunden, warte auf B …');
+if(m.t==='presence'&&m.online.includes('dB')&&!n){n=1;send()}
+if(m.t==='live'&&m.body.startsWith('r:')){rt.push(performance.now()-parseFloat(m.body.slice(2)));if(rt.length<100)setTimeout(send,50);else done()}};
+function send(){ws.send(JSON.stringify({t:'live',body:'p:'+performance.now()}))}
+function done(){const s=[...rt].sort((x,y)=>x-y),q=p=>s[Math.floor(p*(s.length-1))].toFixed(0);log('Hin+Rück über den Raum, 100 Messungen (ms)\nMedian '+q(.5)+'\np95 '+q(.95)+'\nmax '+q(1)+'\nEinzelweg ca. '+(q(.5)/2).toFixed(0)+' ms')}};
+</script>`;
