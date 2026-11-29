@@ -46,6 +46,14 @@ npx wrangler d1 migrations apply schmetterlingsfutter --remote   # zuerst: Spalt
 npx wrangler deploy
 ```
 
+## MCP-Zugang für ChatGPT (seit 29.11.2026)
+
+`POST /mcp` (Datei `src/mcp.js`): Model Context Protocol, Streamable HTTP ohne Sitzung. Nur lesen, keine Anmeldung,
+keine Datenbank, keine Nutzerdaten. Drei Werkzeuge: `paarfrage_heute` (Tagesfeed der Futter-Engine), `spielidee`
+(Spiele der App) und `fund_des_tages` (funde.json, Amazon-Partnerlink). Links tragen `utm_source=chatgpt`.
+Adresse für ChatGPT: `https://schmetterlingsfutter-relay.mojamba-automation.workers.dev/mcp`.
+Test: `node relay/test/mcp.test.mjs` (direkt) bzw. `node relay/test/mcp.test.mjs <Adresse>/mcp` (gegen den Dienst).
+
 ## Lokal testen
 
 ```bash
