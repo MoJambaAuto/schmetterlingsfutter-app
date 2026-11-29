@@ -30,6 +30,7 @@
     { id: 'mydays', cat: 'erlebnis', icon: '✨', name: 'mydays', text: 'Erlebnisgeschenke und Kurzurlaube für Paare', url: '' },
     { id: 'blume-ideal', cat: 'blumen', icon: '🌹', name: 'Blume Ideal', text: 'Blumensträuße vom Floristen, mit Wunschtermin und 7 Tage Frischegarantie', url: 'https://t.adcell.com/p/click?promoId=148661&slotId=121138', addedAt: '2026-11-27' },
     { id: 'mondesire', cat: 'geschenke', icon: '🖼️', name: 'monDesire', text: 'Persönliche Poster, Acrylglasbilder und Deko mit euren Fotos', url: 'https://t.adcell.com/p/click?promoId=367504&slotId=121138', addedAt: '2026-11-27' },
+    { id: 'myhappymoments', cat: 'geschenke', icon: '🎨', name: 'MyHappyMoments', text: 'Aus euren Fotos werden KI-Kunstportraits auf Postern, Tassen und Kissen', url: 'https://www.awin1.com/cread.php?awinmid=27221&awinaffid=3152437&clickref=sf-empfehlung&ued=https%3A%2F%2Fmyhappymoments.de%2F', addedAt: '2026-11-29' },
     { id: 'fleurop', cat: 'blumen', icon: '💐', name: 'Fleurop', text: 'Blumen am selben Tag nach Hause liefern lassen', url: '' },
     { id: 'bloomy-days', cat: 'blumen', icon: '🌷', name: 'Bloomy Days', text: 'Frische Blumen im Abo oder als Überraschung', url: '' },
     { id: 'eventim', cat: 'tickets', icon: '🎤', name: 'Eventim', text: 'Tickets für Konzerte, Comedy und Shows', url: '' },
