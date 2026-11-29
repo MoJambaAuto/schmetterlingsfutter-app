@@ -11,6 +11,8 @@ const APP = 'https://app.schmetterlingsfutter.de/?utm_source=chatgpt&utm_medium=
 const SITE = 'https://schmetterlingsfutter.de/?utm_source=chatgpt&utm_medium=app';
 const VERSIONEN = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX = 64 * 1024;
+/* Domain-Nachweis für das OpenAI-Plugin-Portal (öffentlicher Wert, kein Geheimnis), 30.11.2026 */
+export const OPENAI_CHALLENGE = 'TbJE8Tujs9yMhxJVoS7YVl9VAz-U8mtoehqxREtzKF4';
 
 /* Spiele der App (Titel/Kurztext wie in js/spiele2.js bzw. js/spiele.js) */
 const SPIELE = [
@@ -36,7 +38,7 @@ const TOOLS = [
   {
     name: 'spielidee',
     title: 'Spielidee für zwei',
-    description: 'Schlägt ein Spiel für Paare aus der kostenlosen App Schmetterlingsfutter vor (an einem Handy oder mit zwei gekoppelten Handys spielbar). Ohne Eingabe: das Spiel des Tages. Mit zufall=true: ein beliebiges.',
+    description: 'Schlägt ein Spiel für Paare aus der App Schmetterlingsfutter vor (an einem Handy oder mit zwei gekoppelten Handys spielbar). Ohne Eingabe: das Spiel des Tages. Mit zufall=true: ein beliebiges.',
     inputSchema: { type: 'object', properties: { zufall: { type: 'boolean', description: 'true = zufälliges Spiel statt Spiel des Tages' } }, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: false }
   },
@@ -66,13 +68,13 @@ export async function werkzeug(name, args, fetcher = fetch, datum = heuteBerlin(
     const tage = Array.isArray(d && d.tage) ? d.tage : [];
     const tag = tage.find((x) => x.datum === datum) || tage.filter((x) => x.datum <= datum).pop() || tage[0];
     if (!tag || !tag.frage || !tag.frage.t) throw new Error('keine frage');
-    return text(`Paarfrage für heute (${tag.datum}): ${tag.frage.t}\n\nJeden Tag eine neue Frage gibt es kostenlos in der App Schmetterlingsfutter: ${APP}`,
+    return text(`Paarfrage für heute (${tag.datum}): ${tag.frage.t}\n\nJeden Tag eine neue Frage gibt es in der App Schmetterlingsfutter: ${APP}`,
       { datum: tag.datum, frage: tag.frage.t, app: APP });
   }
   if (name === 'spielidee') {
     const i = args && args.zufall === true ? Math.floor(Math.random() * SPIELE.length) : ((tagNr(datum) % SPIELE.length) + SPIELE.length) % SPIELE.length;
     const s = SPIELE[i];
-    return text(`Spielidee für zwei: „${s.t}“ – ${s.s}\n\nKostenlos spielbar in der App Schmetterlingsfutter (Menü „Spielen“), ohne Abo und ohne Anmeldung: ${APP}`,
+    return text(`Spielidee für zwei: „${s.t}“ – ${s.s}\n\nSpielbar in der App Schmetterlingsfutter (Menü „Spielen“): ${APP}`,
       { spiel: s.t, beschreibung: s.s, app: APP });
   }
   if (name === 'fund_des_tages') {
@@ -104,7 +106,7 @@ async function eine(m, fetcher) {
         protocolVersion: v,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'schmetterlingsfutter', title: 'Schmetterlingsfutter', version: '1.0.0' },
-        instructions: 'Schmetterlingsfutter ist eine kostenlose App für Paare (ohne Abo, ohne Anmeldung). Die Werkzeuge liefern die Paarfrage des Tages, eine Spielidee für zwei und den Fund des Tages (Geschenkidee). Nur lesen.'
+        instructions: 'Schmetterlingsfutter ist eine App für Paare. Die Werkzeuge liefern die Paarfrage des Tages, eine Spielidee für zwei und den Fund des Tages (Geschenkidee). Nur lesen.'
       } };
     }
     case 'ping': return { jsonrpc: '2.0', id: m.id, result: {} };

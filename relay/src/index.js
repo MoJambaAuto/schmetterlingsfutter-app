@@ -6,7 +6,7 @@
    Speicher: Cloudflare D1 (SQLite). Alles Unbenutzte wird nach 180 Tagen gelöscht, Nachrichten nach 30 Tagen. */
 
 import { Spielraum, raumEingang, raumLeeren } from './spielraum.js';
-import { mcp } from './mcp.js';
+import { mcp, OPENAI_CHALLENGE } from './mcp.js';
 export { Spielraum };
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -362,6 +362,7 @@ async function auth(env, body) {
 async function handle(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(req, env) });
+  if (url.pathname === '/.well-known/openai-apps-challenge') return new Response(OPENAI_CHALLENGE, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   if (url.pathname === '/mcp') return mcp(req); /* 29.11.2026: MCP-Zugang für ChatGPT, nur lesen (src/mcp.js) */
   if (url.pathname.startsWith('/umzug/')) return umzug(url, req, env);
   if (url.pathname === '/raum') return raumEingang(req, env); /* 3.66.0: Echtzeit-Spielraum (WebSocket) */
