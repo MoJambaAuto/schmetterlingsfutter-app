@@ -757,3 +757,6 @@ html.cam-open, html.cam-open body { overflow:hidden; }
 .fg-pts::before { content:'🦋 '; font-size:22px; }
 .fg-time::before { content:'⏱ '; font-size:22px; }
 .fg-x { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:12px; }
+
+/* 3.67.0: Slogan auf dem Willkommensbildschirm */
+.ob-slogan { font-family:var(--serif); font-weight:700; font-size:26px; line-height:1.25; color:var(--text); text-align:center; margin:2px 0 14px; }
