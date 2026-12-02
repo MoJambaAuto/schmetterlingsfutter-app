@@ -1,6 +1,7 @@
 /* Schmetterlingsfutter – Spiele zu zweit, Welle 1b (3.25.0, neue Gestaltung 3.27.0)
    Raupe rät (Wortraten) · Wiese durchsuchen (Verstecken & Suchen auf 8×8) · Würfelwiese (5 Würfel, 13 Kombinationen)
    Blumenbeete (Zäune ziehen, Beete schließen) · Wanderzug (Backgammon mit Raupen und Schmetterlingen)
+   Königsflug (3.69.0): das Königliche Spiel von Ur mit Faltern aus alten Naturkunde-Tafeln
    Jedes Spiel: „an einem Handy“ (zusammen, Handy wandert hin und her) oder „zwei Handys“ (Zug um Zug über die Verbindung),
    dazu ein Liebesdienst als Einsatz: Wer verliert, schickt ihn als Gutschein. Nachrichtenart „spiel“ (eigene, damit
    die Spiele aus spiele.js unberührt bleiben). */
@@ -19,6 +20,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const KINDS = {
+    koenig: { icon: '👑', title: 'Königsflug', sub: 'Das älteste Brettspiel der Welt – 4.500 Jahre alt', modes: ['relay', 'pass'], def: 'relay' },
     raupe: { icon: '🐛', title: 'Raupe rät', sub: 'Wort erraten, bevor die Raupe einschläft', modes: ['relay', 'pass'], def: 'relay' },
     wiese: { icon: '🌼', title: 'Wiese durchsuchen', sub: 'Schmetterlinge verstecken und finden', modes: ['relay', 'pass'], def: 'relay' },
     wuerfel: { icon: '🎲', title: 'Würfelwiese', sub: '5 Würfel, 13 Kombinationen', modes: ['relay', 'pass'], def: 'relay' },
@@ -106,6 +108,7 @@
 
   /* So geht's – erscheint beim ersten Spiel jeder Art von selbst, später über „?“ */
   const HELP = {
+    koenig: ['👑 Königsflug', '<ol><li>Jede Seite schickt <b>7 Falter</b> aus dem blauen Nest über das Brett und wieder heim ins Nest. Wer zuerst alle 7 heimbringt, gewinnt.</li><li><b>Würfeln:</b> 4 Falter-Würfel – jeder <b>offene Falter</b> zählt ein Feld (0 bis 4). Dann einen leuchtenden Falter antippen.</li><li><b>Blüten</b> (die achtblättrigen Rosetten): Wer darauf landet, würfelt <b>noch einmal</b>. Auf der Blüte in der Mitte ist ein Falter sicher.</li><li>In der <b>mittleren Reihe</b> fliegen beide. Landest du auf einem fremden Falter, muss er zurück ins Nest. Heim geht es nur mit genau passendem Wurf.</li></ol><p class="kf-credit">Das Original ist rund 4.500 Jahre alt und stammt aus der Königsstadt Ur in Mesopotamien – zu sehen im British Museum in London. Regeln nach Irving Finkel. Falter: Dr. F. Nemos, „Europas bekannteste Schmetterlinge“ (1895).</p>'],
     raupe: ['🐛 Raupe rät', '<ol><li>Eine Person denkt sich ein Wort aus (oder nimmt eins aus der App).</li><li>Die andere tippt Buchstaben an. Richtige erscheinen im Wort.</li><li>Jeder falsche Buchstabe macht die Raupe müder. Nach 8 Fehlern schläft sie ein – dann gewinnt, wer das Wort ausgedacht hat.</li><li>Wird das Wort vorher erraten, schlüpft ein Schmetterling: gewonnen!</li></ol>'],
     wiese: ['🌼 Wiese durchsuchen', '<ol><li>Jede Person versteckt 6 Schmetterlings-Schwärme (Größen 4, 3, 3, 2, 2, 2) auf der eigenen Wiese. „Neu verteilen“ würfelt die Verstecke.</li><li>Abwechselnd tippt ihr ein Feld auf der Wiese der anderen Person an.</li><li>Flattert ein Schmetterling auf, darfst du gleich nochmal. Nur Gras: Die andere Person ist dran.</li><li>Wer zuerst alle Schmetterlinge gefunden hat, gewinnt.</li></ol>'],
     wuerfel: ['🎲 Würfelwiese', '<ol><li>Wer dran ist, würfelt bis zu dreimal. Würfel antippen, um sie zu behalten.</li><li>Danach eine freie Zeile im Block wählen – die Zahl zeigt, wie viele Punkte sie bringt.</li><li>Oben zählen gleiche Augen (63 Punkte oben bringen 35 Bonus). Unten: Pasch, Full House (3+2), Straßen, Schwarm (5 gleiche) und Chance (Summe).</li><li>Passt nichts, eine Zeile mit 0 streichen. Am Ende gewinnt die höhere Summe.</li></ol>'],
@@ -127,7 +130,8 @@
     /* 3.48.3: Läuft schon ein Spiel über zwei Handys, geht es dort weiter (selbst dran: spielen, sonst live zuschauen) – kein zweites daneben */
     if (on() && E()) E().probe(); /* 3.66.0: Stand aus dem Spielraum holen, falls dieses Handy ihn nicht kennt */
     const r = relayRun(kind); if (r) { open(r.id); if (again && !r.mine) L.toast(K.icon + ' ' + you() + ' hat schon ein neues Spiel gestartet'); return; }
-    let mode = on() ? K.def : 'pass'; let prize = '';
+    let mode = on() && partnerKnows(kind) ? K.def : 'pass'; let prize = '';
+    if (on() && !partnerKnows(kind) && Date.now() - askedAt > 600000) { askedAt = Date.now(); P().send({ t: 'hello', name: S().sender, pron: S().pron || '', g2ask: 1 }).catch(() => {}); } /* Antwort kommt mit der nächsten Abholung */
     /* 3.46.0: ein Spiel an einem Handy blockiert keinen Start über zwei Handys – 3.48.3: ein neues Spiel ersetzt es aber */
     const run = Object.values(store()).filter((x) => x.kind === kind && x.mode === 'pass' && x.turn !== 'done').sort((a, b) => b.updated - a.updated);
     const runHtml = run.length ? '<div class="field"><label>Laufendes Spiel</label><div class="g2-run"><button type="button" class="pill-btn" data-run="' + esc(run[0].id) + '">▶ Weiterspielen · an einem Handy</button></div></div><label class="g2-newh">Neues Spiel – das laufende endet</label>' : '';
@@ -138,10 +142,10 @@
       '<div class="row" style="margin-top:6px"><button class="pill-btn ghost" data-cancel>Abbrechen</button><button class="pill-btn primary" data-go>Los geht’s</button></div>', (sh) => {
       const go = sh.querySelector('[data-go]'), pair = sh.querySelector('#g2Pair');
       const setMode = (m) => {
-        mode = m; const off = m === 'relay' && !on();
+        mode = m; const old = m === 'relay' && on() && !partnerKnows(kind); const off = (m === 'relay' && !on()) || old;
         sh.querySelectorAll('#g2Mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-        sh.querySelector('#g2ModeHint').textContent = m === 'pass' ? 'Setzt euch zusammen und reicht das Handy hin und her.' : off ? 'Dafür verbindet ihr zuerst eure Apps – danach spielt jeder auf dem eigenen Handy, auch von unterwegs.' : 'Jeder spielt auf dem eigenen Handy, Zug um Zug – auch über Entfernung.';
-        pair.classList.toggle('hidden', !off); go.disabled = off;
+        sh.querySelector('#g2ModeHint').textContent = m === 'pass' ? 'Setzt euch zusammen und reicht das Handy hin und her.' : old ? 'Die App von ' + you() + ' kennt dieses Spiel noch nicht – erst die neueste Version laden. An einem Handy geht es sofort.' : off ? 'Dafür verbindet ihr zuerst eure Apps – danach spielt jeder auf dem eigenen Handy, auch von unterwegs.' : 'Jeder spielt auf dem eigenen Handy, Zug um Zug – auch über Entfernung.';
+        pair.classList.toggle('hidden', !off || old); go.disabled = off;
       };
       setMode(mode);
       sh.querySelectorAll('#g2Mode button').forEach((b) => b.onclick = () => setMode(b.dataset.m));
@@ -171,6 +175,9 @@
       };
     });
   }
+  /* 3.69.0: Neue Spielarten erst über zwei Handys anbieten, wenn die App des Schatzes sie kennt (Begrüßung hello.g2k). Ältere Spiele kennt jede Version. */
+  const KF_OLD = ['raupe', 'wiese', 'wuerfel', 'beete', 'wanderzug', 'quiz']; let askedAt = 0;
+  const partnerKnows = (kind) => KF_OLD.includes(kind) || !!(P() && P().P && Array.isArray((P().P().partner || {}).g2k) && P().P().partner.g2k.includes(kind));
   function shuffle(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 
   /* 3.66.0: Schnellspur. Jeder Zug geht weiter auf dem sicheren Weg (Postfach im Relay) und ZUSÄTZLICH sofort über die Echtzeit-Verbindung,
@@ -264,6 +271,7 @@
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ'.split('');
   const RAUPE_MAX = 8;
   const INIT = {
+    koenig: (g) => { g.st = kfStart(); g.turn = rnd(2) ? 'a' : 'b'; },
     raupe: (g) => { g.st = { word: '', guessed: [], wrong: 0, phase: 'set' }; g.turn = 'a'; },
     wiese: (g) => { g.st = { fleet: { a: null, b: null }, shots: { a: [], b: [] }, phase: 'place' }; g.turn = 'a'; },
     wuerfel: (g) => { g.st = { card: { a: {}, b: {} }, dice: [1, 1, 1, 1, 1], held: [false, false, false, false, false], rolls: 0 }; g.turn = 'a'; },
@@ -637,8 +645,307 @@
     });
   }
 
+  /* ======================= Königsflug – das Königliche Spiel von Ur (3.69.0) =======================
+     Regeln nach Irving Finkel (British Museum): je 7 Falter, 4 Falter-Würfel (offene Flügel = 1 Feld), Weg 1–14, 15 = heim (nur genau).
+     Blüten (Rosetten) auf 4, 8 und 14: noch einmal würfeln. 5–12 ist die gemeinsame Mitte – dort wird geschlagen, außer auf der Mittelblüte 8.
+     Regelkern = reine Funktionen (kfMoves, kfApply). Jede Handlung zählt st.seq hoch: Daran erkennt das Zeichnen genau EINEN neuen Schritt
+     und spielt ihn als Animation ab – beim Ziehenden wie beim Zuschauen auf dem anderen Handy. Das Brett hat feste Hochkant-Maße. */
+  const KF_N = 7, KF_HOME = 15, KF_ROS = [4, 8, 14];
+  const kfStart = () => ({ pos: { a: Array(KF_N).fill(0), b: Array(KF_N).fill(0) }, roll: null, phase: 'roll', last: null, seq: 0 });
+  const kfSum = (r) => (Array.isArray(r) ? r.reduce((s, x) => s + (x ? 1 : 0), 0) : 0);
+  const kfRoll = () => [rnd(2), rnd(2), rnd(2), rnd(2)];
+  /* Alle erlaubten Züge bei Wurf r. Steine im Nest (0) sind gleichwertig: nur einer davon wird angeboten. */
+  function kfMoves(st, pl, r) {
+    if (!r) return [];
+    const own = st.pos[pl], opp = st.pos[other(pl)], out = [], seen = new Set();
+    own.forEach((p, i) => {
+      if (p >= KF_HOME || seen.has(p)) return;
+      const t = p + r; if (t > KF_HOME) return; // heim nur mit genauem Wurf
+      if (t < KF_HOME && own.includes(t)) return; // eigenes Feld belegt
+      let hit = -1;
+      if (t >= 5 && t <= 12) { hit = opp.indexOf(t); if (hit >= 0 && t === 8) return; } // Mittelblüte schützt
+      seen.add(p); out.push({ i, from: p, to: t, hit });
+    });
+    return out;
+  }
+  function kfApply(st, pl, m) {
+    const n = clone(st); n.pos[pl][m.i] = m.to; if (m.hit >= 0) n.pos[other(pl)][m.hit] = 0;
+    const again = KF_ROS.includes(m.to), won = n.pos[pl].every((p) => p === KF_HOME);
+    n.last = { k: 'move', pl, i: m.i, from: m.from, to: m.to, hit: m.hit, again, r: st.roll };
+    n.roll = null; n.phase = 'roll'; n.seq = (st.seq || 0) + 1;
+    return { st: n, again: again && !won, won };
+  }
+  const kfHome = (st, pl) => st.pos[pl].filter((p) => p === KF_HOME).length;
+
+  /* ---- Geometrie: 3 Bahnen × 8 Reihen; Außenbahnen ohne Reihe 4/5 (dort liegt das Nest) ---- */
+  const KC = 86, KF = 22, KX = KF + 8, KW = 3 * KC + 2 * (KF + 8), KH = 8 * KC + 2 * (KF + 8);
+  const kLane = (pl) => (pl === 'a' ? 0 : 2);
+  const kCell = (pl, f) => (f <= 4 ? [kLane(pl), 4 - f] : f <= 12 ? [1, f - 5] : f === 13 ? [kLane(pl), 7] : [kLane(pl), 6]);
+  const kXY = (lane, row) => [KX + lane * KC + KC / 2, KX + row * KC + KC / 2];
+  const kAt = (pl, f) => kXY(...kCell(pl, f));
+  /* Nest (Lücke): oben warten, unten sind die Heimgekehrten – zusammen nie mehr als 7, passt in 2 × 4 Plätze */
+  const kSlot = (pl, k, home) => { const row = home ? 3 - Math.floor(k / 2) : Math.floor(k / 2); return [KX + kLane(pl) * KC + KC / 2 + (k % 2 ? 18 : -18), KX + 4 * KC + 24 + row * 41]; };
+  const KF_PAT = { '0,1': 'eyes', '2,1': 'eyes', '0,2': 'five', '2,2': 'five', '0,3': 'eyes', '2,3': 'eyes', '0,7': 'five', '2,7': 'five', '1,0': 'five', '1,1': 'rings', '1,2': 'eyes', '1,4': 'five', '1,5': 'rings', '1,6': 'tris', '1,7': 'rings' };
+  const KF_ROSC = new Set(['0,0', '2,0', '1,3', '0,6', '2,6']);
+  const kfMotion = () => L.S.motion !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* Einmalige Bibliothek: Muster der Originalplatten, Perlmutt, Lapis, Gold, die zwei Falter (Dr. F. Nemos, 1895, gemeinfrei) */
+  function kfDefs() {
+    if ($('kfDefs')) return;
+    const d = document.createElement('div'); d.id = 'kfDefs'; d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    const petal = '<path d="M0 -6 C6 -14 6 -26 0 -31 C-6 -26 -6 -14 0 -6 Z" fill="url(#kfLap)" stroke="#0e1640" stroke-width=".8"/><path d="M0 -10 C3 -15 3 -23 0 -26 C-3 -23 -3 -15 0 -10 Z" fill="#f5ecd8" opacity=".9"/>';
+    d.innerHTML = '<svg width="0" height="0" aria-hidden="true"><defs>' +
+      '<filter id="kfShell" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9 .25" numOctaves="3" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 .98  0 0 0 0 .94  0 0 0 0 .86  0 0 0 -.9 .62" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in"/></filter>' +
+      '<filter id="kfWoodF" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .22" numOctaves="4" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 .20  0 0 0 0 .10  0 0 0 0 .04  0 0 0 -1.4 .9" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in"/></filter>' +
+      '<filter id="kfShadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="3" stdDeviation="2.4" flood-color="#000" flood-opacity=".55"/></filter>' +
+      '<linearGradient id="kfShellG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf4e4"/><stop offset=".55" stop-color="#eadcc0"/><stop offset="1" stop-color="#cdb893"/></linearGradient>' +
+      '<linearGradient id="kfLap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4fb5"/><stop offset="1" stop-color="#16266e"/></linearGradient>' +
+      '<radialGradient id="kfLapV" cx=".35" cy=".25" r="1"><stop offset="0" stop-color="#3a5fcf"/><stop offset=".55" stop-color="#1f348a"/><stop offset="1" stop-color="#101b52"/></radialGradient>' +
+      '<linearGradient id="kfRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8553a"/><stop offset="1" stop-color="#8e2c1c"/></linearGradient>' +
+      '<linearGradient id="kfGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".4" stop-color="#e2b45a"/><stop offset="1" stop-color="#8f6420"/></linearGradient>' +
+      '<linearGradient id="kfWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3418"/><stop offset=".5" stop-color="#7b4a24"/><stop offset="1" stop-color="#4b2a12"/></linearGradient>' +
+      '<radialGradient id="kfLight" cx=".25" cy=".08" r="1.05"><stop offset="0" stop-color="#fff2d2" stop-opacity=".38"/><stop offset=".5" stop-color="#fff2d2" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>' +
+      '<radialGradient id="kfShd" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".7" stop-color="#000" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="kfBloom" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe7a6" stop-opacity=".95"/><stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/></radialGradient>' +
+      '<clipPath id="kfCL"><rect x="-51" y="-51" width="51.4" height="102"/></clipPath><clipPath id="kfCR"><rect x="-0.4" y="-51" width="51.4" height="102"/></clipPath>' +
+      '<image id="kfIa" href="img/koenig-io.webp" x="-50" y="-50" width="100" height="100"/><image id="kfIb" href="img/koenig-ma.webp" x="-50" y="-50" width="100" height="100"/>' +
+      '<g id="kfPetals">' + petal + '</g>' +
+      '<g id="kfP-ros"><circle r="31" fill="url(#kfRed)" opacity=".18"/><g class="kf-bloom">' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => '<use href="#kfPetals" transform="rotate(' + a + ')"/>').join('') + '<circle r="8" fill="url(#kfRed)" stroke="#5c1a10" stroke-width=".8"/><circle r="4" fill="url(#kfGold)"/></g></g>' +
+      '<g id="kfEye"><circle cx="-14" cy="-14" r="9" fill="url(#kfRed)" stroke="#5c1a10" stroke-width=".7"/><circle cx="-14" cy="-14" r="5" fill="#f5ecd8"/><circle cx="-14" cy="-14" r="2.6" fill="url(#kfLap)"/></g>' +
+      '<g id="kfP-eyes"><use href="#kfEye"/><use href="#kfEye" transform="translate(28 0)"/><use href="#kfEye" transform="translate(0 28)"/><use href="#kfEye" transform="translate(28 28)"/><circle r="4.5" fill="url(#kfLap)"/></g>' +
+      '<g id="kfDot"><circle r="6" fill="url(#kfLap)" stroke="#0e1640" stroke-width=".6"/><circle r="2.2" fill="#f5ecd8"/></g>' +
+      '<g id="kfP-five"><use href="#kfDot"/><use href="#kfDot" x="-17" y="-17"/><use href="#kfDot" x="17" y="-17"/><use href="#kfDot" x="-17" y="17"/><use href="#kfDot" x="17" y="17"/></g>' +
+      '<g id="kfRing"><circle r="7" fill="none" stroke="url(#kfRed)" stroke-width="3"/><circle r="2.4" fill="url(#kfLap)"/></g>' +
+      '<g id="kfP-rings"><use href="#kfRing" x="-15" y="-15"/><use href="#kfRing" x="15" y="-15"/><use href="#kfRing" x="-15" y="15"/><use href="#kfRing" x="15" y="15"/><use href="#kfRing" transform="scale(1.25)"/></g>' +
+      '<g id="kfTri"><path d="M-24 -6 L-16 -18 L-8 -6 Z M-8 -6 L0 -18 L8 -6 Z M8 -6 L16 -18 L24 -6 Z" fill="url(#kfLap)"/><path d="M-16 -6 L-8 6 L0 -6 Z M0 -6 L8 6 L16 -6 Z" fill="url(#kfRed)"/></g>' +
+      '<g id="kfP-tris"><use href="#kfTri"/><use href="#kfTri" y="12"/><circle r="3" fill="url(#kfGold)"/></g>' +
+      '</defs></svg>';
+    document.body.appendChild(d);
+  }
+  /* Ein Falter als Stein: zwei Flügelhälften, die um die Körperachse klappen */
+  const kfFly = (pl, cls, x, y, s, rot, attr) => '<g class="kf-p ' + (cls || '') + '" transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (rot || 0) + ') scale(' + s + ')"' + (attr || '') + '>' +
+    '<circle class="kf-halo2" r="50" fill="url(#kfBloom)"/><ellipse class="kf-shd" cx="6" cy="8" rx="44" ry="34" fill="url(#kfShd)"/>' +
+    '<g class="kf-wl"><use href="#kfI' + pl + '" clip-path="url(#kfCL)"/></g><g class="kf-wr"><use href="#kfI' + pl + '" clip-path="url(#kfCR)"/></g></g>';
+  const kfRot = (pl, f) => (f >= 5 && f <= 12 ? 180 : 0) + (pl === 'a' ? -6 : 6); // in der Mitte fliegen beide abwärts
+  /* Das Brett (ohne Steine) einmal als Text bauen und merken */
+  let kfBoardSvg = '';
+  function kfBoard() {
+    if (kfBoardSvg) return kfBoardSvg;
+    let s = '<rect x="4" y="4" width="' + (KW - 8) + '" height="' + (KH - 8) + '" rx="18" fill="url(#kfWood)"/><rect x="4" y="4" width="' + (KW - 8) + '" height="' + (KH - 8) + '" rx="18" fill="#7b4a24" filter="url(#kfWoodF)"/>' +
+      '<rect x="4.5" y="4.5" width="' + (KW - 9) + '" height="' + (KH - 9) + '" rx="17.5" fill="none" stroke="url(#kfGold)" stroke-width="1.4" opacity=".85"/>';
+    const tri = (x, y, r, f) => '<path d="M-5 3 L0 -5 L5 3 Z" fill="' + f + '" transform="translate(' + x + ' ' + y + ') rotate(' + r + ')"/>';
+    for (let x = 20, i = 0; x < KW - 14; x += 11, i++) s += tri(x, 13, 0, i % 2 ? 'url(#kfLap)' : '#efe3c8') + tri(x, KH - 13, 180, i % 2 ? 'url(#kfLap)' : '#efe3c8');
+    for (let y = 26, i = 0; y < KH - 20; y += 11, i++) s += tri(13, y, -90, i % 2 ? '#efe3c8' : 'url(#kfLap)') + tri(KW - 13, y, 90, i % 2 ? '#efe3c8' : 'url(#kfLap)');
+    for (let row = 0; row < 8; row++) for (let lane = 0; lane < 3; lane++) {
+      if (lane !== 1 && (row === 4 || row === 5)) continue;
+      const k = lane + ',' + row, x = KX + lane * KC, y = KX + row * KC, cx = x + KC / 2, cy = y + KC / 2;
+      s += '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="' + (KC - 2) + '" height="' + (KC - 2) + '" rx="3" fill="#140c08"/>' +
+        '<rect x="' + (x + 4) + '" y="' + (y + 4) + '" width="' + (KC - 8) + '" height="' + (KC - 8) + '" rx="4" fill="url(#kfShellG)"/>' +
+        '<rect x="' + (x + 4) + '" y="' + (y + 4) + '" width="' + (KC - 8) + '" height="' + (KC - 8) + '" rx="4" fill="#fff" filter="url(#kfShell)" opacity=".55"/>' +
+        '<path d="M' + (x + 5) + ' ' + (y + KC - 6) + ' V' + (y + 6) + ' a1 1 0 0 1 1 -1 H' + (x + KC - 6) + '" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.4"/>' +
+        '<path d="M' + (x + KC - 5) + ' ' + (y + 6) + ' V' + (y + KC - 6) + ' a1 1 0 0 1 -1 1 H' + (x + 6) + '" fill="none" stroke="#5b4425" stroke-opacity=".55" stroke-width="1.6"/>';
+      if (KF_ROSC.has(k)) s += '<circle class="kf-glow" cx="' + cx + '" cy="' + cy + '" r="36" fill="url(#kfBloom)"/><g transform="translate(' + cx + ' ' + cy + ')"><use href="#kfP-ros" class="kf-ros" data-ros="' + k + '"/></g>';
+      else s += '<g transform="translate(' + cx + ' ' + cy + ')"><use href="#kfP-' + (KF_PAT[k] || 'rings') + '"/></g>';
+    }
+    [0, 2].forEach((lane) => {
+      const x = KX + lane * KC, y = KX + 4 * KC;
+      s += '<rect x="' + (x + 6) + '" y="' + (y + 6) + '" width="' + (KC - 12) + '" height="' + (2 * KC - 12) + '" rx="10" fill="url(#kfLapV)"/>';
+      for (let i = 0; i < 26; i++) { const r = (i * 9301 + lane * 49297) % 233280 / 233280, q = (i * 7919 + lane * 104729) % 1000 / 1000; s += '<circle cx="' + (x + 12 + r * (KC - 24)).toFixed(1) + '" cy="' + (y + 12 + q * (2 * KC - 24)).toFixed(1) + '" r="' + (0.5 + (i % 3) * 0.45) + '" fill="#f3d27a" opacity="' + (0.35 + (i % 4) * 0.15) + '"/>'; }
+      s += '<path d="M' + (x + 10) + ' ' + (y + 40) + ' C' + (x + 30) + ' ' + (y + 60) + ' ' + (x + 50) + ' ' + (y + 30) + ' ' + (x + KC - 10) + ' ' + (y + 70) + '" stroke="#7fa0ff" stroke-width=".7" fill="none" opacity=".35"/>' +
+        '<rect x="' + (x + 9) + '" y="' + (y + 9) + '" width="' + (KC - 18) + '" height="' + (2 * KC - 18) + '" rx="8" fill="none" stroke="url(#kfGold)" stroke-width="1" opacity=".8"/>' +
+        '<line x1="' + (x + 16) + '" x2="' + (x + KC - 16) + '" y1="' + (y + KC) + '" y2="' + (y + KC) + '" stroke="url(#kfGold)" stroke-width=".8" stroke-dasharray="2 3" opacity=".6"/>';
+    });
+    s += '<rect x="4" y="4" width="' + (KW - 8) + '" height="' + (KH - 8) + '" rx="18" fill="url(#kfLight)" pointer-events="none"/>';
+    kfBoardSvg = s; return s;
+  }
+  /* Wo steht Stein i von pl? (Nest oben, Brett, Nest unten = heim) */
+  function kfPlace(st, pl) {
+    const out = [], pos = st.pos[pl]; let w = 0, h = 0;
+    pos.forEach((p, i) => { if (p === 0) out[i] = { xy: kSlot(pl, w++, false), s: 0.34, rot: pl === 'a' ? -12 : 12, nest: 1 }; else if (p === KF_HOME) out[i] = { xy: kSlot(pl, h++, true), s: 0.34, rot: 0, home: 1 }; else out[i] = { xy: kAt(pl, p), s: 0.62, rot: kfRot(pl, p) }; });
+    return out;
+  }
+  const kfShown = {}; let kfBusy = false, kfTimer = null, kfFx = null;
+  /* Falter-Würfel: offen = zählt. „spin“ = flattert noch (Wurf läuft) */
+  const kfDie = (pl, up, cls) => '<svg class="kf-die' + (up ? '' : ' off') + (cls ? ' ' + cls : '') + '" viewBox="-50 -50 100 100" aria-hidden="true"><circle class="kf-halo" r="44" fill="url(#kfBloom)" opacity=".55"/>' +
+    '<g class="kf-wl"><use href="#kfI' + pl + '" clip-path="url(#kfCL)"/></g><g class="kf-wr"><use href="#kfI' + pl + '" clip-path="url(#kfCR)"/></g></svg>';
+
+  function koenigRender(g, el) {
+    kfDefs(); clearTimeout(kfTimer);
+    const st = g.st, cur = g.turn === 'done' ? null : g.turn, live = myTurn(g) && !kfBusy;
+    const prev = kfShown[g.id]; kfShown[g.id] = st.seq;
+    const step = prev !== undefined && st.seq === prev + 1 && kfMotion() ? st.last : null; // genau ein neuer Schritt → animieren
+    const r = st.phase === 'move' ? kfSum(st.roll) : null;
+    const moves = st.phase === 'move' && cur ? kfMoves(st, cur, r) : [];
+    const pa = kfPlace(st, 'a'), pb = kfPlace(st, 'b');
+    let pcs = '';
+    const mv = new Map(moves.map((m) => [m.i, m]));
+    [['a', pa], ['b', pb]].forEach(([pl, arr]) => arr.forEach((p, i) => {
+      const can = live && pl === cur && mv.has(i);
+      pcs += kfFly(pl, (p.nest || p.home ? 'small ' : '') + (p.home ? 'home ' : '') + (can ? 'can' : ''), p.xy[0], p.xy[1], p.s, p.rot, ' style="--d:-' + ((i * 0.77 + (pl === 'b' ? 0.4 : 0)) % 5.5).toFixed(2) + 's" data-pl="' + pl + '" data-i="' + i + '"' + (can ? ' data-mv="' + i + '"' : ''));
+    }));
+    let tg = '';
+    if (live) moves.forEach((m) => {
+      const [x, y] = m.to === KF_HOME ? kSlot(cur, kfHome(st, cur), true) : kAt(cur, m.to), sz = m.to === KF_HOME ? 34 : KC - 12;
+      if (m.from === 0) { const nx = KX + kLane(cur) * KC; tg += '<rect class="kf-nesthit" data-mv="' + m.i + '" x="' + (nx + 6) + '" y="' + (KX + 4 * KC + 6) + '" width="' + (KC - 12) + '" height="' + (2 * KC - 12) + '" rx="10"/>'; }
+      tg += '<g class="kf-tg' + (m.hit >= 0 ? ' hit' : '') + (KF_ROS.includes(m.to) ? ' ros' : '') + '" data-mv="' + m.i + '"><rect x="' + (x - sz / 2) + '" y="' + (y - sz / 2) + '" width="' + sz + '" height="' + sz + '" rx="9"/>' + (m.to === KF_HOME ? '' : '<text x="' + x + '" y="' + (y + 30) + '">' + (m.hit >= 0 ? 'schlagen' : KF_ROS.includes(m.to) ? 'Blüte' : '') + '</text>') + '</g>';
+    });
+    const svg = '<svg class="kf-svg" viewBox="0 0 ' + KW + ' ' + KH + '" role="img" aria-label="Spielbrett Königsflug">' + kfBoard() + '<g class="kf-tgs">' + tg + '</g><g class="kf-pcs">' + pcs + '</g></svg>';
+    /* Würfelleiste */
+    const dp = st.phase === 'roll' && st.last && st.last.r ? st.last.pl : cur || (st.last && st.last.pl) || 'a';
+    const shownRoll = st.phase === 'move' ? st.roll : st.last && st.last.r ? st.last.r : null;
+    const rolling = step && step.k === 'roll';
+    const dice = '<div class="kf-dice' + (st.phase === 'move' ? '' : ' old') + '">' + [0, 1, 2, 3].map((k) => kfDie(dp, rolling ? 1 : shownRoll ? shownRoll[k] : 1, rolling ? 'spin' : shownRoll ? '' : 'idle')).join('') + '</div>';
+    const num = shownRoll ? kfSum(shownRoll) : '';
+    let msg = '';
+    if (cur && live) {
+      if (st.phase === 'roll') msg = st.last && st.last.k === 'move' && st.last.again && st.last.pl === cur ? '🌸 Blüte! Du würfelst noch einmal.' : 'Tippe auf „Würfeln“.';
+      else if (!moves.length) msg = r === 0 ? 'Alle Flügel zu – diesmal kein Flug.' : 'Kein Feld frei – diesmal kein Flug.';
+      else msg = moves.length === 1 ? 'Tippe den leuchtenden Falter an.' : 'Tippe einen leuchtenden Falter an.';
+    }
+    const nameNow = cur ? nameOf(g, cur) : '';
+    el.innerHTML = playersHtml(g, (p) => '🏡 ' + kfHome(st, p) + '/7', cur) +
+      '<div class="kf-stage"><canvas class="kf-fx"></canvas>' + svg + '<div class="kf-toast" aria-live="polite"></div></div>' +
+      '<div class="kf-tray">' + dice + '<div class="kf-num' + (rolling ? ' wait' : '') + '"><b>' + num + '</b><small>' + (shownRoll ? (num === 1 ? 'Feld' : 'Felder') : '') + '</small></div>' +
+      (live && st.phase === 'roll' ? '<button type="button" class="kf-roll" data-roll>Würfeln</button>' : '<div class="kf-roll ghost"></div>') + '</div>' +
+      '<p class="kf-leg">offene Flügel = Felder</p>' +
+      (msg ? '<p class="kf-msg">' + (g.mode === 'pass' && nameNow ? '<b>' + esc(nameNow) + ':</b> ' : '') + msg + '</p>' : '') +
+      (!myTurn(g) && cur ? waitHtml(g) : '');
+    const stage = el.querySelector('.kf-stage'), sv = el.querySelector('.kf-svg');
+    kfFxStart(stage);
+    /* Bedienung */
+    const rb = el.querySelector('[data-roll]'); if (rb) rb.onclick = () => kfDoRoll(g);
+    const dz = el.querySelector('.kf-dice'); if (live && st.phase === 'roll') { dz.classList.add('tap'); dz.onclick = () => kfDoRoll(g); }
+    if (live) el.querySelectorAll('[data-mv]').forEach((n) => n.addEventListener('click', () => { const m = mv.get(+n.dataset.mv); if (m) kfDoMove(g, m); }));
+    /* Animation des neuen Schritts, danach ggf. automatisch weiter */
+    const after = () => { if (myTurn(g) && !kfBusy && st.phase === 'move' && !moves.length && g.turn !== 'done') kfTimer = setTimeout(() => kfNoMove(g), 1500); };
+    if (step && step.k === 'roll') kfAnimRoll(el, st.roll, after);
+    else if (step && step.k === 'move') { kfAnimMove(sv, stage, st, step); after(); }
+    else if (step && step.k === 'none') { kfToast(stage, step.r && kfSum(step.r) === 0 ? 'Flügel zu …' : 'Kein Zug', 'soft'); after(); }
+    else after();
+  }
+  function kfDoRoll(g) {
+    const st = g.st; if (!myTurn(g) || kfBusy || st.phase !== 'roll') return;
+    st.roll = kfRoll(); st.phase = 'move'; st.last = { k: 'roll', pl: g.turn, r: st.roll }; st.seq = (st.seq || 0) + 1;
+    L.haptic(12); g.updated = Date.now(); L.save(); C('kf_roll'); render(); liveSend(g, 'roll');
+  }
+  async function kfDoMove(g, m) {
+    if (!myTurn(g) || kfBusy) return; const cur = g.turn;
+    const res = kfApply(g.st, cur, m); g.st = res.st; g.updated = Date.now(); L.save();
+    L.haptic(m.hit >= 0 ? 30 : res.again ? 18 : 8);
+    kfBusy = true; render(); liveSend(g, m.hit >= 0 ? 'hit' : 'move');
+    await new Promise((ok) => setTimeout(ok, kfMotion() ? kfDur(m) : 60));
+    kfBusy = false;
+    if (store()[g.id] !== g) return; // inzwischen neu gestartet
+    if (res.won) {
+      g.turn = 'done'; g.winner = cur;
+      if (kfHome(g.st, other(cur)) === 0 && window.LZRE) window.LZRE.los({ who: nameOf(g, cur), why: 'Hoher Sieg im Königsflug' }); /* wie beim Wanderzug: Reiselos */
+      commit(g); return;
+    }
+    if (res.again) { g.updated = Date.now(); L.save(); render(); return; } // Blüte: gleicher Spieler würfelt noch einmal
+    g.turn = other(cur); commit(g, { toast: '👑 ' + you() + ' ist dran' });
+  }
+  function kfNoMove(g) {
+    const st = g.st; if (!myTurn(g) || kfBusy || st.phase !== 'move' || store()[g.id] !== g || curId !== g.id) return;
+    st.last = { k: 'none', pl: g.turn, r: st.roll }; st.roll = null; st.phase = 'roll'; st.seq = (st.seq || 0) + 1;
+    g.turn = other(g.turn); commit(g, { toast: '👑 ' + you() + ' ist dran' });
+  }
+  const kfHop = 270, kfDur = (m) => Math.max(1, m.to - m.from) * kfHop + (m.hit >= 0 ? 760 : 0) + 260;
+  const kfEase = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  /* Würfel: alle flattern, dann landen sie nacheinander auf dem schon feststehenden Ergebnis */
+  function kfAnimRoll(el, roll, done) {
+    const ds = el.querySelectorAll('.kf-die'), num = el.querySelector('.kf-num b'), lab = el.querySelector('.kf-num small');
+    const box = el.closest('.g2-body'); if (box) box.classList.add('kf-pre');
+    if (num) num.textContent = '·'; if (lab) lab.textContent = '';
+    setTimeout(() => {
+      ds.forEach((d, k) => setTimeout(() => { d.classList.remove('spin'); d.classList.toggle('off', !roll[k]); if (roll[k]) L.haptic(4); }, k * 150));
+      setTimeout(() => {
+        const n = kfSum(roll); if (num) { num.textContent = String(n); num.animate && num.animate([{ transform: 'scale(1.7)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.8,.5,1)' }); }
+        if (lab) lab.textContent = n === 1 ? 'Feld' : 'Felder'; if (box) box.classList.remove('kf-pre'); if (done) done();
+      }, 4 * 150 + 120);
+    }, 560);
+  }
+  /* Flug Feld für Feld; geschlagener Falter taumelt danach ins Nest; Blüte blüht auf; heim = goldener Staub */
+  function kfAnimMove(sv, stage, st, m) {
+    const pl = m.pl, node = sv.querySelector('.kf-p[data-pl="' + pl + '"][data-i="' + m.i + '"]'); if (!node) return;
+    const end = kfPlace(st, pl)[m.i], pts = [];
+    pts.push(m.from === 0 ? kSlot(pl, 0, false) : kAt(pl, m.from));
+    for (let f = m.from + 1; f < m.to; f++) pts.push(kAt(pl, f));
+    pts.push(end.xy);
+    const s0 = m.from === 0 ? 0.34 : 0.62, s1 = end.s, r0 = m.from === 0 ? (pl === 'a' ? -12 : 12) : kfRot(pl, m.from), r1 = end.rot;
+    let hitNode = null, hitEnd = null, hitFrom = null;
+    if (m.hit >= 0) { const op = other(pl); hitNode = sv.querySelector('.kf-p[data-pl="' + op + '"][data-i="' + m.hit + '"]'); hitEnd = kfPlace(st, op)[m.hit]; hitFrom = kAt(pl, m.to); if (hitNode) hitNode.setAttribute('transform', 'translate(' + hitFrom[0] + ' ' + hitFrom[1] + ') rotate(' + kfRot(op, m.to) + ') scale(.62)'); }
+    node.parentNode.appendChild(node); node.classList.add('fly');
+    const segs = pts.length - 1, total = segs * kfHop; let t0 = null;
+    const put = (x, y, s, r) => node.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + r.toFixed(1) + ') scale(' + s.toFixed(3) + ')');
+    put(pts[0][0], pts[0][1], s0, r0);
+    let fin = false;
+    const land = () => { if (fin) return; fin = true; put(end.xy[0], end.xy[1], s1, r1); node.classList.remove('fly'); };
+    setTimeout(() => { if (!fin && node.isConnected) { land(); if (hitNode) kfTumble(hitNode, hitFrom, hitEnd, stage, sv); } }, total + 400); /* Bildtakt gedrosselt: trotzdem sauber ankommen */
+    const frame = (now) => {
+      if (!node.isConnected || fin) return;
+      if (t0 === null) t0 = now; const tt = Math.min(1, (now - t0) / total);
+      const seg = Math.min(segs - 1, Math.floor(tt * segs)), lt = kfEase(tt * segs - seg), [x1, y1] = pts[seg], [x2, y2] = pts[seg + 1];
+      const arc = Math.sin(lt * Math.PI), dir = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI + 90;
+      const base = r0 + (r1 - r0) * tt, d = ((dir - base) % 360 + 540) % 360 - 180;
+      put(x1 + (x2 - x1) * lt, y1 + (y2 - y1) * lt - arc * 16, s0 + (s1 - s0) * tt + arc * 0.12, base + d * 0.3 * arc);
+      if (tt < 1) return requestAnimationFrame(frame);
+      land();
+      if (m.to === KF_HOME) { kfBurst(stage, sv, end.xy, 'gold'); kfToast(stage, 'Heimgekehrt!'); }
+      else if (KF_ROS.includes(m.to)) { kfBloomAt(sv, kCell(pl, m.to)); kfBurst(stage, sv, end.xy); kfToast(stage, m.again ? 'Noch einmal!' : 'Blüte!'); }
+      if (hitNode) kfTumble(hitNode, hitFrom, hitEnd, stage, sv);
+    };
+    requestAnimationFrame(frame);
+  }
+  function kfTumble(node, from, end, stage, sv) {
+    kfBurst(stage, sv, from, 'red'); kfToast(stage, 'Zurück ins Nest!', 'soft');
+    node.parentNode.appendChild(node); node.classList.add('fly');
+    const dur = 700; let t0 = null, fin = false;
+    const land = () => { fin = true; node.classList.remove('fly'); node.setAttribute('transform', 'translate(' + end.xy[0] + ' ' + end.xy[1] + ') rotate(' + end.rot + ') scale(' + end.s + ')'); };
+    setTimeout(() => { if (!fin) land(); }, dur + 400);
+    const frame = (now) => {
+      if (!node.isConnected || fin) return; if (t0 === null) t0 = now; const t = Math.min(1, (now - t0) / dur), e = kfEase(t);
+      const x = from[0] + (end.xy[0] - from[0]) * e + Math.sin(t * 9) * 7 * (1 - t), y = from[1] + (end.xy[1] - from[1]) * e - Math.sin(t * Math.PI) * 30;
+      node.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (t * 540 + end.rot * t).toFixed(0) + ') scale(' + (0.62 + (end.s - 0.62) * e).toFixed(3) + ')');
+      if (t < 1) requestAnimationFrame(frame); else land();
+    };
+    requestAnimationFrame(frame);
+  }
+  function kfBloomAt(sv, cell) {
+    const u = sv.querySelector('[data-ros="' + cell[0] + ',' + cell[1] + '"]'); if (!u || !u.animate) return;
+    u.animate([{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.3) rotate(22deg)', offset: 0.35 }, { transform: 'scale(1) rotate(45deg)' }], { duration: 1100, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+  }
+  function kfToast(stage, t, soft) {
+    const e = stage && stage.querySelector('.kf-toast'); if (!e) return;
+    e.textContent = t; e.classList.toggle('soft', !!soft); e.classList.remove('show'); void e.offsetWidth; e.classList.add('show');
+    clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 1400);
+  }
+  /* Blütenstaub: ruhig schwebende Lichtpunkte + Aufstieben bei Landung. Läuft nur, solange das Brett sichtbar ist. */
+  function kfFxStart(stage) {
+    const cv = stage.querySelector('.kf-fx'); if (!cv) return;
+    const fx = { cv, ctx: cv.getContext('2d'), dots: [], sparks: [], w: 0, h: 0 };
+    const fit = () => { const r = stage.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); fx.w = r.width; fx.h = r.height; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); fx.ctx.setTransform(d, 0, 0, d, 0, 0); };
+    fit();
+    const old = kfFx; if (old) { fx.dots = old.dots; } // Staub bleibt beim Neuzeichnen, wo er war
+    if (!fx.dots.length) for (let i = 0; i < 26; i++) fx.dots.push({ x: Math.random() * fx.w, y: Math.random() * fx.h, r: 0.6 + Math.random() * 1.6, v: 0.06 + Math.random() * 0.2, p: Math.random() * 6.28 });
+    kfFx = fx; if (!kfMotion()) return;
+    const draw = () => {
+      if (kfFx !== fx || !cv.isConnected) return;
+      const c = fx.ctx; c.clearRect(0, 0, fx.w, fx.h);
+      for (const d of fx.dots) { d.p += 0.01; d.y -= d.v; d.x += Math.sin(d.p) * 0.25; if (d.y < -4) { d.y = fx.h + 4; d.x = Math.random() * fx.w; } c.beginPath(); c.arc(d.x, d.y, d.r, 0, 6.28); c.fillStyle = 'rgba(255,220,150,' + (0.14 + 0.2 * Math.pow(Math.sin(d.p * 2), 2)).toFixed(3) + ')'; c.fill(); }
+      fx.sparks = fx.sparks.filter((s) => s.life > 0);
+      for (const s of fx.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.05; s.vx *= 0.985; s.life -= 0.018; c.beginPath(); c.arc(s.x, s.y, s.r * s.life + 0.3, 0, 6.28); c.fillStyle = 'rgba(' + s.c + ',' + s.life.toFixed(3) + ')'; c.fill(); }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  }
+  function kfBurst(stage, sv, xy, tone) {
+    const fx = kfFx; if (!fx || !kfMotion()) return; const m = sv.getScreenCTM(), sr = stage.getBoundingClientRect(); if (!m) return;
+    const x = m.a * xy[0] + m.e - sr.left, y = m.d * xy[1] + m.f - sr.top, col = tone === 'red' ? '255,140,110' : tone === 'gold' ? '255,215,120' : '255,226,150';
+    for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, sp = 1 + Math.random() * 3.2; fx.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2, life: 1, r: 1 + Math.random() * 2.2, c: col }); }
+  }
+
   /* ---------- Bildschirm ---------- */
-  const RENDER = { raupe: raupeRender, wiese: wieseRender, wuerfel: wuerfelRender, beete: beeteRender, wanderzug: wanderRender, quiz: quizRender };
+  const RENDER = { koenig: koenigRender, raupe: raupeRender, wiese: wieseRender, wuerfel: wuerfelRender, beete: beeteRender, wanderzug: wanderRender, quiz: quizRender };
   let curId = null;
   function waitHtml(g) { return Date.now() - (liveSeen[g.id] || 0) < 120000 ? '<div class="g2-wait g2-live"><span class="g2-livedot"></span>' + esc(you()) + ' spielt gerade – du schaust live zu</div>' : '<div class="g2-wait">⏳ ' + esc(you()) + ' ist dran. Du bekommst Bescheid.</div>'; }
   function open(id) {
@@ -824,7 +1131,7 @@
     const box = $('spieleList'); if (!box || box.querySelector('[data-g2]')) return;
     const heads = Array.from(box.querySelectorAll('.hub-h')); const h = heads.find((x) => /Duell|Gegeneinander/.test(x.textContent)); if (!h) return;
     const next = heads[heads.indexOf(h) + 1] || null;
-    const frag = document.createDocumentFragment(); ['wanderzug', 'quiz', 'wiese', 'raupe', 'wuerfel', 'beete'].forEach((k) => { const t = tileFor(k); t.setAttribute('data-g2', k); frag.appendChild(t); });
+    const frag = document.createDocumentFragment(); ['koenig', 'wanderzug', 'quiz', 'wiese', 'raupe', 'wuerfel', 'beete'].forEach((k) => { const t = tileFor(k); t.setAttribute('data-g2', k); frag.appendChild(t); });
     box.insertBefore(frag, next);
   }
   function hook() {
@@ -869,7 +1176,8 @@
   })();
   const style = document.createElement('style'); style.textContent = CSS(); document.head.appendChild(style);
   hook();
-  window.LZG2 = { helpShow, die3d, bfly, PC, newGame, open, games: store, received, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES };
+  window.LZG2 = { helpShow, die3d, bfly, PC, newGame, open, games: store, received, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
+    kf: { start: kfStart, roll: kfRoll, moves: kfMoves, apply: kfApply, sum: kfSum, home: kfHome } /* 3.69.0: Testhilfe Königsflug */ };
 
   function CSS() { return `
 .g2 { position:fixed; inset:0; z-index:84; background:radial-gradient(120% 80% at 50% 0%, #2a1230 0%, var(--bg0, #1a0a1e) 60%); color:var(--text); overflow-y:auto; padding:calc(8px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
@@ -1013,5 +1321,61 @@
 .wz-ctl { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; margin:12px 0 2px; min-height:4px; }
 .wz-help { text-align:center; font-size:15px; color:var(--text-muted); margin:4px 0; }
 @media (prefers-reduced-motion: reduce) { .d3-c { transition:none; } .bt-gap, .wz-ring, .wz-ghost, .rp-z, .rp-fly { animation:none !important; } }
+/* ===== Königsflug (3.69.0) ===== */
+#g2Screen:has(.g2-koenig) { background:radial-gradient(120% 70% at 22% 6%, rgba(255,196,120,.18), transparent 60%), radial-gradient(90% 60% at 85% 100%, rgba(80,120,255,.14), transparent 65%), radial-gradient(140% 100% at 50% 50%, #1a1838 0%, #0d0f22 55%, #06070f 100%); }
+.g2-koenig { display:flex; flex-direction:column; align-items:center; gap:6px; }
+.g2-koenig .g2-pls { width:100%; }
+.kf-stage { position:relative; width:100%; display:flex; justify-content:center; }
+.kf-fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
+.kf-svg { display:block; height:calc(100dvh - 300px); max-height:660px; min-height:380px; width:auto; max-width:100%; border-radius:16px; box-shadow:0 22px 36px rgba(0,0,0,.55), 0 4px 8px rgba(0,0,0,.45); touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+.kf-wl, .kf-wr { transform-origin:0 0; }
+.kf-halo2 { opacity:0; transition:opacity .3s; }
+.kf-p.can .kf-halo2 { opacity:.85; animation:kfHint 1.3s ease-in-out infinite; }
+.kf-p.home .kf-halo2 { opacity:.5; }
+.kf-p.fly .kf-shd { opacity:.5; }
+.kf-p .kf-wl, .kf-p .kf-wr { animation:kfBreathe 5.5s ease-in-out infinite; animation-delay:var(--d, 0s); }
+.kf-p.can { cursor:pointer; }
+.kf-p.can .kf-wl, .kf-p.can .kf-wr { animation:kfWiggle 1.15s ease-in-out infinite; }
+.kf-p.fly .kf-wl, .kf-p.fly .kf-wr { animation:kfFlap .19s ease-in-out infinite alternate; }
+@keyframes kfBreathe { 0%, 82%, 100% { transform:scaleX(1); } 88% { transform:scaleX(.42); } 94% { transform:scaleX(.95); } }
+@keyframes kfWiggle { 0%, 55%, 100% { transform:scaleX(1); } 68% { transform:scaleX(.5); } 80% { transform:scaleX(1); } 90% { transform:scaleX(.72); } }
+@keyframes kfFlap { from { transform:scaleX(1); } to { transform:scaleX(.18); } }
+.kf-glow { animation:kfGlow 4.8s ease-in-out infinite; }
+@keyframes kfGlow { 0%, 100% { opacity:.22; } 50% { opacity:.55; } }
+.kf-ros { transform-box:fill-box; transform-origin:center; }
+.kf-tg { cursor:pointer; }
+.kf-tg rect { fill:rgba(255,224,138,.22); stroke:#ffd76a; stroke-width:4; animation:kfHint 1.3s ease-in-out infinite; }
+.kf-tg.ros rect { stroke:#fff3c4; fill:rgba(255,240,190,.16); }
+.kf-tg.hit rect { stroke:#ff9a86; fill:rgba(255,120,100,.14); }
+.kf-tg text { font:700 11px system-ui, sans-serif; fill:#fff4d6; text-anchor:middle; paint-order:stroke; stroke:rgba(0,0,0,.6); stroke-width:3px; pointer-events:none; }
+.kf-nesthit { fill:rgba(255,224,138,.10); stroke:#ffd76a; stroke-width:3; cursor:pointer; animation:kfHint 1.3s ease-in-out infinite; }
+@keyframes kfHint { 0%, 100% { opacity:.6; } 50% { opacity:1; } }
+.kf-pre .kf-tg, .kf-pre .kf-msg, .kf-pre .kf-nesthit { opacity:0; }
+.kf-pre .kf-tg, .kf-pre .kf-nesthit, .kf-pre .kf-p { pointer-events:none; }
+.kf-msg, .kf-nesthit { transition:opacity .3s; }
+.kf-tgs { transition:opacity .3s; }
+.kf-pre .kf-p.can .kf-halo2 { opacity:0; animation:none; }
+.kf-pre .kf-p.can .kf-wl, .kf-pre .kf-p.can .kf-wr { animation:kfBreathe 5.5s ease-in-out infinite; }
+.kf-tray { width:100%; max-width:420px; display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:2px; }
+.kf-dice { display:flex; gap:2px; border-radius:16px; padding:2px; transition:opacity .3s; }
+.kf-dice.tap { cursor:pointer; } .kf-dice.old { opacity:.5; }
+.kf-die { width:40px; height:40px; overflow:visible; }
+.kf-die .kf-wl, .kf-die .kf-wr { transition:transform .42s cubic-bezier(.3,1.5,.5,1); }
+.kf-die.off .kf-wl, .kf-die.off .kf-wr { transform:scaleX(.3); }
+.kf-die .kf-halo { transition:opacity .4s; } .kf-die.off .kf-halo, .kf-die.idle .kf-halo { opacity:0; }
+.kf-die.off use { filter:saturate(.35) brightness(.75); }
+.kf-die.spin .kf-wl, .kf-die.spin .kf-wr { animation:kfFlap .16s ease-in-out infinite alternate; transition:none; }
+.kf-num { min-width:44px; text-align:center; }
+.kf-num b { display:block; font-family:var(--serif); font-size:32px; line-height:1.05; color:#f2c14e; text-shadow:0 0 16px rgba(242,193,78,.45); min-height:34px; }
+.kf-num small { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-muted); }
+.kf-roll { flex:0 0 auto; min-width:104px; min-height:50px; font:700 18px/1 var(--serif); letter-spacing:.03em; color:#2a1606; padding:0 16px; border-radius:30px; border:0; cursor:pointer; background:linear-gradient(180deg, #f7d98f, #d9a441 55%, #b98226); box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 8px 18px rgba(0,0,0,.45); transition:transform .15s cubic-bezier(.3,1.6,.5,1); animation:kfPulse 2.4s ease-in-out infinite; }
+.kf-roll:active { transform:scale(.94); } .kf-roll.ghost { visibility:hidden; animation:none; }
+@keyframes kfPulse { 0%, 100% { box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 8px 18px rgba(0,0,0,.45); } 50% { box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 8px 18px rgba(0,0,0,.45), 0 0 0 6px rgba(242,193,78,.18); } }
+.kf-leg { font-size:12.5px; color:var(--text-muted); margin:-2px 0 0; letter-spacing:.02em; }
+.kf-msg { font-size:16px; text-align:center; color:var(--text-soft); margin:2px 0 0; min-height:22px; }
+.kf-toast { position:absolute; left:50%; top:46%; transform:translate(-50%, -50%) scale(.8); opacity:0; pointer-events:none; font-family:var(--serif); font-size:34px; font-style:italic; font-weight:700; color:#fff4d6; text-shadow:0 2px 0 rgba(0,0,0,.4), 0 0 30px rgba(255,200,110,.9); transition:opacity .35s, transform .5s cubic-bezier(.2,1.5,.4,1); white-space:nowrap; z-index:3; }
+.kf-toast.show { opacity:1; transform:translate(-50%, -50%) scale(1); } .kf-toast.soft { font-size:26px; }
+.kf-credit { font-size:14px; color:var(--text-muted); margin-top:10px; line-height:1.4; }
+@media (prefers-reduced-motion: reduce) { .kf-p .kf-wl, .kf-p .kf-wr, .kf-glow, .kf-tg rect, .kf-roll, .kf-die.spin .kf-wl, .kf-die.spin .kf-wr { animation:none !important; } }
 `; }
 })();
