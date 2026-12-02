@@ -790,14 +790,16 @@
     for (let f = 1; f <= 14; f++) { const [l, r] = cellOf(f), b = ros.has(l + ',' + r); s += '<circle cx="' + X(l) + '" cy="' + Y(r) + '" r="' + (b ? 8.4 : 7.2) + '" fill="' + (b ? '#2f4fb5' : '#fff8ee') + '" stroke="' + (b ? '#ffd76a' : '#e8467c') + '" stroke-width="' + (b ? 1.6 : 1) + '"/><text x="' + X(l) + '" y="' + (Y(r) + 3.3) + '" class="kf-w-n' + (b ? ' b' : '') + '">' + f + '</text>'; }
     return s + '</svg>';
   }
-  const kfShown = {}; let kfBusy = false, kfTimer = null, kfFx = null;
+  const kfShown = {}; let kfBusy = null, kfTimer = null, kfFx = null; /* 3.70.1: kfBusy = Kennung des Spiels, dessen Zug gerade animiert */
   /* Falter-Würfel: offen = zählt. „spin“ = flattert noch (Wurf läuft) */
   const kfDie = (pl, up, cls) => '<svg class="kf-die' + (up ? '' : ' off') + (cls ? ' ' + cls : '') + '" viewBox="-50 -50 100 100" aria-hidden="true"><circle class="kf-halo" r="44" fill="url(#kfBloom)" opacity=".55"/>' +
     '<g class="kf-wl"><use href="#kfI' + pl + '" clip-path="url(#kfCL)"/></g><g class="kf-wr"><use href="#kfI' + pl + '" clip-path="url(#kfCR)"/></g></svg>';
 
   function koenigRender(g, el) {
     kfDefs(); clearTimeout(kfTimer);
-    const st = g.st, cur = g.turn === 'done' ? null : g.turn, live = myTurn(g) && !kfBusy;
+    const st = g.st, cur = g.turn === 'done' ? null : g.turn, live = myTurn(g) && kfBusy !== g.id;
+    /* 3.70.1: Zug wurde gespeichert, aber die App ging während der Animation zu → jetzt nachsenden */
+    if (g.kfPending && kfBusy !== g.id && !g.ab) { delete g.kfPending; L.save(); setTimeout(() => commit(g, g.turn !== 'done' && g.mode === 'relay' ? { toast: '👑 ' + you() + ' ist dran' } : null), 0); }
     const prev = kfShown[g.id]; kfShown[g.id] = st.seq;
     const step = prev !== undefined && st.seq === prev + 1 && kfMotion() ? st.last : null; // genau ein neuer Schritt → animieren
     const r = st.phase === 'move' ? kfSum(st.roll) : null;
@@ -843,35 +845,43 @@
     const dz = el.querySelector('.kf-dice'); if (live && st.phase === 'roll') { dz.classList.add('tap'); dz.onclick = () => kfDoRoll(g); }
     if (live) el.querySelectorAll('[data-mv]').forEach((n) => n.addEventListener('click', () => { const m = mv.get(+n.dataset.mv); if (m) kfDoMove(g, m); }));
     /* Animation des neuen Schritts, danach ggf. automatisch weiter */
-    const after = () => { if (myTurn(g) && !kfBusy && st.phase === 'move' && !moves.length && g.turn !== 'done') kfTimer = setTimeout(() => kfNoMove(g), 1500); };
+    const after = () => { if (myTurn(g) && kfBusy !== g.id && st.phase === 'move' && !moves.length && g.turn !== 'done') kfTimer = setTimeout(() => kfNoMove(g), 1500); };
     if (step && step.k === 'roll') kfAnimRoll(el, st.roll, after);
     else if (step && step.k === 'move') { kfAnimMove(sv, stage, st, step); after(); }
     else if (step && step.k === 'none') { kfToast(stage, step.r && kfSum(step.r) === 0 ? 'Flügel zu …' : 'Kein Zug', 'soft'); after(); }
     else after();
   }
   function kfDoRoll(g) {
-    const st = g.st; if (!myTurn(g) || kfBusy || st.phase !== 'roll') return;
+    const st = g.st; if (!myTurn(g) || kfBusy === g.id || g.kfPending || st.phase !== 'roll') return;
     st.roll = kfRoll(); st.phase = 'move'; st.last = { k: 'roll', pl: g.turn, r: st.roll }; st.seq = (st.seq || 0) + 1;
     L.haptic(12); g.updated = Date.now(); L.save(); C('kf_roll'); render(); liveSend(g, 'roll');
   }
   async function kfDoMove(g, m) {
-    if (!myTurn(g) || kfBusy) return; const cur = g.turn;
-    const res = kfApply(g.st, cur, m); g.st = res.st; g.updated = Date.now(); L.save();
+    if (!myTurn(g) || kfBusy === g.id || g.kfPending) return; const cur = g.turn;
+    const res = kfApply(g.st, cur, m); g.st = res.st;
+    /* 3.70.1 (Codex-Prüfung): Zugwechsel bzw. Sieg sofort mit speichern – geht die App mitten in der Animation zu, ist nichts verloren.
+       g.kfPending = Zug liegt nur hier; gesendet wird nach der Animation oder beim nächsten Öffnen. */
+    if (res.won) { g.turn = 'done'; g.winner = cur; } else if (!res.again) g.turn = other(cur);
+    g.kfPending = 1; g.updated = Date.now(); L.save();
     L.haptic(m.hit >= 0 ? 30 : res.again ? 18 : 8);
-    kfBusy = true; render(); liveSend(g, m.hit >= 0 ? 'hit' : 'move');
+    kfBusy = g.id; render(); liveSend(g, m.hit >= 0 ? 'hit' : 'move');
     await new Promise((ok) => setTimeout(ok, kfMotion() ? kfDur(m) : 60));
-    kfBusy = false;
-    if (store()[g.id] !== g) return; // inzwischen neu gestartet
+    if (kfBusy === g.id) kfBusy = null;
+    if (!g.kfPending || g.ab || store()[g.id] !== g) { delete g.kfPending; L.save(); return; } /* beendet, neu gestartet oder schon nachgesendet */
+    delete g.kfPending;
     if (res.won) {
-      g.turn = 'done'; g.winner = cur;
       if (kfHome(g.st, other(cur)) === 0 && window.LZRE) window.LZRE.los({ who: nameOf(g, cur), why: 'Hoher Sieg im Königsflug' }); /* wie beim Wanderzug: Reiselos */
       commit(g); return;
     }
-    if (res.again) { g.updated = Date.now(); L.save(); render(); return; } // Blüte: gleicher Spieler würfelt noch einmal
-    g.turn = other(cur); commit(g, { toast: '👑 ' + you() + ' ist dran' });
+    if (res.again) { /* Blüte: gleicher Spieler würfelt noch einmal – Stand still im Spielraum ablegen, ohne den Schatz anzustupsen */
+      g.updated = Date.now(); L.save();
+      if (g.mode === 'relay' && E() && E().ready()) E().keep(g.id, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'move', by: g.me });
+      if (curId === g.id) render(); return;
+    }
+    commit(g, { toast: '👑 ' + you() + ' ist dran' });
   }
   function kfNoMove(g) {
-    const st = g.st; if (!myTurn(g) || kfBusy || st.phase !== 'move' || store()[g.id] !== g || curId !== g.id) return;
+    const st = g.st; if (!myTurn(g) || kfBusy === g.id || g.ab || st.phase !== 'move' || store()[g.id] !== g || curId !== g.id) return;
     st.last = { k: 'none', pl: g.turn, r: st.roll }; st.roll = null; st.phase = 'roll'; st.seq = (st.seq || 0) + 1;
     g.turn = other(g.turn); commit(g, { toast: '👑 ' + you() + ' ist dran' });
   }
@@ -995,7 +1005,7 @@
     RENDER[g.kind](g, el.querySelector('.g2-body'));
     if (!(S().g2help || {})[g.kind] && !el.querySelector('.g2-hand')) helpShow(g.kind);
   }
-  function close() { const g = store()[curId]; liveStop(g); const el = $('g2Screen'); if (el) el.remove(); document.documentElement.classList.remove('cam-open'); curId = null; refreshOutside(); }
+  function close() { const g = store()[curId]; liveStop(g); clearTimeout(kfTimer); const el = $('g2Screen'); if (el) el.remove(); document.documentElement.classList.remove('cam-open'); curId = null; refreshOutside(); }
 
   /* ---------- Live zuschauen (3.47.0) ----------
      Wer ein Spiel über zwei Handys offen hat, meldet das still an (op 'watch', alle 60 s erneuert, beim Schließen 'unwatch').
