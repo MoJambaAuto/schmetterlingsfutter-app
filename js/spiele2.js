@@ -108,7 +108,7 @@
 
   /* So geht's – erscheint beim ersten Spiel jeder Art von selbst, später über „?“ */
   const HELP = {
-    koenig: ['👑 Königsflug', '<ol><li>Jede Seite schickt <b>7 Falter</b> aus dem blauen Nest über das Brett und zurück. Wer zuerst alle 7 heimbringt, gewinnt.</li><li><b>Würfeln:</b> Jeder <b>offene</b> Falter-Würfel zählt ein Feld (0 bis 4). Dann einen leuchtenden Falter antippen.</li><li><b>Blüte:</b> Wer darauf landet, würfelt <b>noch einmal</b>. Auf der mittleren Blüte ist ein Falter sicher.</li><li>In der <b>Mitte</b> fliegen beide: Wer auf einem fremden Falter landet, schickt ihn zurück ins Nest. Heim geht es nur mit genau passendem Wurf.</li></ol><p class="kf-credit">Original aus Ur, Mesopotamien, um 2500 v. Chr. – heute im British Museum. Falter: Dr. F. Nemos, 1895.</p>'],
+    koenig: ['👑 Königsflug', '<div class="kf-help"><p class="kf-h-lead"><b>Ziel:</b> Bring alle <b>7 Falter</b> einmal über das Brett und zurück in dein Nest. Wer das zuerst schafft, gewinnt.</p><h3>1 · Dein Weg</h3><div class="kf-weg">%KFWEG%<div class="kf-weg-t"><p>Deine Falter starten im <b>blauen Nest</b> und fliegen</p><ol class="kf-steps"><li><b>4 Felder</b> auf deiner Seite nach oben,</li><li><b>8 Felder</b> durch die Mitte nach unten,</li><li><b>2 Felder</b> auf deiner Seite zurück</li><li>und dann <b>heim ins Nest</b>.</li></ol><p>Dein Schatz fliegt genauso auf der anderen Seite. <b>Die Mitte teilt ihr euch</b> – dort begegnet ihr euch.</p><p><span class=\"kf-w-dot\"></span> = Blüte (Felder 4, 8 und 14)</p></div></div><h3>2 · So geht ein Zug</h3><ol class="kf-steps"><li><b>Würfeln.</b> Vier Falter flattern los. Jeder, der danach die <b>Flügel offen</b> hat, zählt 1 Feld – also 0 bis 4 Felder.</li><li><b>Einen leuchtenden Falter antippen.</b> Er fliegt genau so viele Felder. Du kannst einen neuen Falter aus dem Nest starten oder einen auf dem Brett weiterziehen. Das goldene Feld zeigt, wo er landet.</li><li><b>Dann ist dein Schatz dran.</b> Bei einer 0 oder wenn kein Falter ziehen kann, geht es sofort weiter.</li></ol><h3>3 · Was auf dem Brett passiert</h3><ul class="kf-rules"><li><span class="kf-ico">✿</span><span><b>Blüte:</b> Landest du auf einer der fünf Blüten, darfst du <b>noch einmal würfeln</b>. Die Blüte in der Mitte ist außerdem ein <b>sicherer Platz</b>.</span></li><li><span class="kf-ico">💥</span><span><b>Schlagen:</b> Landest du in der Mitte genau auf einem Falter deines Schatzes, muss er <b>zurück ins Nest</b> und neu starten. Dir kann das auch passieren.</span></li><li><span class="kf-ico">🏡</span><span><b>Heimkehren:</b> Ins Nest geht es nur mit der <b>genau passenden Zahl</b>. Ein Feld kann immer nur ein eigener Falter besetzen.</span></li></ul><p class="kf-tip">💡 <b>Keine Sorge:</b> Die App lässt nur erlaubte Züge zu. <b>Tipp:</b> Halte mehrere Falter im Spiel, setz dich auf die Mittelblüte und flieg nicht direkt vor einen fremden Falter.</p><p class="kf-credit">Das Original stammt aus Ur in Mesopotamien, um 2500 v. Chr., und steht heute im British Museum. Regeln nach Irving Finkel. Falter: Dr. F. Nemos, 1895.</p></div>'],
     raupe: ['🐛 Raupe rät', '<ol><li>Eine Person denkt sich ein Wort aus (oder nimmt eins aus der App).</li><li>Die andere tippt Buchstaben an. Richtige erscheinen im Wort.</li><li>Jeder falsche Buchstabe macht die Raupe müder. Nach 8 Fehlern schläft sie ein – dann gewinnt, wer das Wort ausgedacht hat.</li><li>Wird das Wort vorher erraten, schlüpft ein Schmetterling: gewonnen!</li></ol>'],
     wiese: ['🌼 Wiese durchsuchen', '<ol><li>Jede Person versteckt 6 Schmetterlings-Schwärme (Größen 4, 3, 3, 2, 2, 2) auf der eigenen Wiese. „Neu verteilen“ würfelt die Verstecke.</li><li>Abwechselnd tippt ihr ein Feld auf der Wiese der anderen Person an.</li><li>Flattert ein Schmetterling auf, darfst du gleich nochmal. Nur Gras: Die andere Person ist dran.</li><li>Wer zuerst alle Schmetterlinge gefunden hat, gewinnt.</li></ol>'],
     wuerfel: ['🎲 Würfelwiese', '<ol><li>Wer dran ist, würfelt bis zu dreimal. Würfel antippen, um sie zu behalten.</li><li>Danach eine freie Zeile im Block wählen – die Zahl zeigt, wie viele Punkte sie bringt.</li><li>Oben zählen gleiche Augen (63 Punkte oben bringen 35 Bonus). Unten: Pasch, Full House (3+2), Straßen, Schwarm (5 gleiche) und Chance (Summe).</li><li>Passt nichts, eine Zeile mit 0 streichen. Am Ende gewinnt die höhere Summe.</li></ol>'],
@@ -119,7 +119,8 @@
   function helpShow(kind) {
     const el = $('g2Screen'); if (!el || !HELP[kind]) return; const h = HELP[kind];
     const ov = document.createElement('div'); ov.className = 'g2-hand g2-help';
-    ov.innerHTML = '<div class="g2-help-card"><h2>' + h[0] + '</h2><div class="g2-help-b">' + h[1] + '</div><button type="button" class="pill-btn primary">Verstanden</button></div>';
+    const body = kind === 'koenig' ? h[1].replace('%KFWEG%', kfWegSvg()) : h[1]; /* 3.69.2: Bild des Wegs */
+    ov.innerHTML = '<div class="g2-help-card' + (kind === 'koenig' ? ' kf-hcard' : '') + '"><h2>' + h[0] + '</h2><div class="g2-help-b">' + body + '</div><button type="button" class="pill-btn primary">Verstanden</button></div>';
     el.appendChild(ov); ov.querySelector('button').onclick = () => ov.remove();
     const s = S(); if (!s.g2help) s.g2help = {}; if (!s.g2help[kind]) { s.g2help[kind] = 1; L.save(); }
   }
@@ -764,6 +765,31 @@
     pos.forEach((p, i) => { if (p === 0) out[i] = { xy: kSlot(pl, w++, false), s: 0.34, rot: pl === 'a' ? -12 : 12, nest: 1 }; else if (p === KF_HOME) out[i] = { xy: kSlot(pl, h++, true), s: 0.34, rot: 0, home: 1 }; else out[i] = { xy: kAt(pl, p), s: 0.62, rot: kfRot(pl, p) }; });
     return out;
   }
+  /* 3.69.2: Wegskizze für „So geht’s“ – Rosé-Weg nummeriert (1–14), Mitte geteilt, Blüten ✿, Nest blau */
+  function kfWegSvg() {
+    const c = 27, p = 6, W = 3 * c + 2 * p, H = 8 * c + 2 * p, X = (l) => p + l * c + c / 2, Y = (r) => p + r * c + c / 2;
+    const cellOf = (f) => (f <= 4 ? [0, 4 - f] : f <= 12 ? [1, f - 5] : f === 13 ? [0, 7] : [0, 6]);
+    const ros = new Set(['0,0', '2,0', '1,3', '0,6', '2,6']), num = {};
+    for (let f = 1; f <= 14; f++) num[cellOf(f).join(',')] = f;
+    let s = '<svg class="kf-weg-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Weg eines Falters: 4 Felder hoch, 8 durch die Mitte runter, 2 zurück, heim ins Nest">' +
+      '<defs><marker id="kfArr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#e8467c"/></marker></defs>' +
+      '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="8" fill="#5a3418"/>';
+    for (let r = 0; r < 8; r++) for (let l = 0; l < 3; l++) {
+      const k = l + ',' + r, x = p + l * c, y = p + r * c;
+      if (l !== 1 && (r === 4 || r === 5)) continue;
+      const fill = l === 0 ? '#f3d3dc' : l === 1 ? '#efe3c8' : '#ece3cf';
+      s += '<rect x="' + (x + 1.5) + '" y="' + (y + 1.5) + '" width="' + (c - 3) + '" height="' + (c - 3) + '" rx="3" fill="' + fill + '"' + (l === 2 ? ' opacity=".55"' : '') + '/>';
+      if (ros.has(k)) s += '<text x="' + X(l) + '" y="' + (Y(r) + 7.5) + '" class="kf-w-ros">✿</text>';
+    }
+    [0, 2].forEach((l) => { s += '<rect x="' + (p + l * c + 2) + '" y="' + (p + 4 * c + 2) + '" width="' + (c - 4) + '" height="' + (2 * c - 4) + '" rx="5" fill="#22378f"' + (l === 2 ? ' opacity=".55"' : '') + '/>'; });
+    s += '<text x="' + X(0) + '" y="' + (Y(4) + 18) + '" class="kf-w-nest">Nest</text>';
+    /* Weg als Linie durch die Feldmitten, kleine Pfeile zwischen den Feldern zeigen die Richtung; Zahlen obenauf */
+    const pts = [[X(0), Y(4) + 4]]; for (let f = 1; f <= 14; f++) { const [l, r] = cellOf(f); pts.push([X(l), Y(r)]); } pts.push([X(0), Y(5) + 12]);
+    s += '<polyline points="' + pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') + '" fill="none" stroke="#e8467c" stroke-width="2" stroke-linejoin="round" opacity=".45"/>';
+    for (let k = 0; k < pts.length - 1; k++) { const [x1, y1] = pts[k], [x2, y2] = pts[k + 1]; if (Math.hypot(x2 - x1, y2 - y1) < 20) continue; const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; s += '<path d="M' + (x1 + (x2 - x1) * 0.44).toFixed(1) + ' ' + (y1 + (y2 - y1) * 0.44).toFixed(1) + ' L' + mx.toFixed(1) + ' ' + my.toFixed(1) + '" stroke="none" marker-end="url(#kfArr)"/>'; }
+    for (let f = 1; f <= 14; f++) { const [l, r] = cellOf(f), b = ros.has(l + ',' + r); s += '<circle cx="' + X(l) + '" cy="' + Y(r) + '" r="' + (b ? 8.4 : 7.2) + '" fill="' + (b ? '#2f4fb5' : '#fff8ee') + '" stroke="' + (b ? '#ffd76a' : '#e8467c') + '" stroke-width="' + (b ? 1.6 : 1) + '"/><text x="' + X(l) + '" y="' + (Y(r) + 3.3) + '" class="kf-w-n' + (b ? ' b' : '') + '">' + f + '</text>'; }
+    return s + '</svg>';
+  }
   const kfShown = {}; let kfBusy = false, kfTimer = null, kfFx = null;
   /* Falter-Würfel: offen = zählt. „spin“ = flattert noch (Wurf läuft) */
   const kfDie = (pl, up, cls) => '<svg class="kf-die' + (up ? '' : ' off') + (cls ? ' ' + cls : '') + '" viewBox="-50 -50 100 100" aria-hidden="true"><circle class="kf-halo" r="44" fill="url(#kfBloom)" opacity=".55"/>' +
@@ -1377,6 +1403,22 @@
 .kf-toast { position:absolute; left:50%; top:46%; transform:translate(-50%, -50%) scale(.8); opacity:0; pointer-events:none; font-family:var(--serif); font-size:34px; font-style:italic; font-weight:700; color:#fff4d6; text-shadow:0 2px 0 rgba(0,0,0,.4), 0 0 30px rgba(255,200,110,.9); transition:opacity .35s, transform .5s cubic-bezier(.2,1.5,.4,1); white-space:nowrap; z-index:3; }
 .kf-toast.show { opacity:1; transform:translate(-50%, -50%) scale(1); } .kf-toast.soft { font-size:26px; }
 .kf-credit { font-size:14px; color:var(--text-muted); margin-top:10px; line-height:1.4; }
+.kf-hcard { max-width:420px; }
+.kf-help { text-align:left; }
+.kf-help h3 { font-family:var(--serif); font-size:19px; font-weight:400; color:#f2c14e; margin:16px 0 6px; }
+.kf-h-lead { font-size:17px; margin:0 0 4px; color:var(--text); }
+.kf-weg { display:flex; gap:12px; align-items:flex-start; }
+.kf-weg-svg { flex:0 0 104px; width:104px; height:auto; border-radius:8px; box-shadow:0 6px 14px rgba(0,0,0,.4); }
+.kf-weg-t { flex:1; min-width:0; } .kf-weg-t p { margin:0 0 6px; }
+.kf-w-n { font:700 8.5px system-ui, sans-serif; fill:#8a2348; text-anchor:middle; } .kf-w-n.b { fill:#fff; }
+.kf-w-dot { display:inline-block; width:15px; height:15px; border-radius:50%; background:#2f4fb5; border:1.5px solid #ffd76a; vertical-align:-2px; }
+.kf-w-ros { font-size:22px; fill:#2f4fb5; opacity:.35; text-anchor:middle; }
+.kf-w-nest { font:700 7px system-ui, sans-serif; fill:#cfe0ff; text-anchor:middle; letter-spacing:.04em; }
+.kf-steps { padding-left:20px; margin:0 0 4px; } .kf-steps li { margin:0 0 6px; }
+.kf-rules { list-style:none; padding:0; margin:0; } .kf-rules li { display:flex; gap:10px; margin:0 0 10px; }
+.kf-ico { flex:0 0 26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.08); font-size:15px; color:#9fb6ff; }
+.kf-tip { background:rgba(242,193,78,.10); border:1px solid rgba(242,193,78,.3); border-radius:14px; padding:10px 12px; margin:12px 0 0; }
+
 @media (prefers-reduced-motion: reduce) { .kf-p .kf-wl, .kf-p .kf-wr, .kf-glow, .kf-tg rect, .kf-roll, .kf-die.spin .kf-wl, .kf-die.spin .kf-wr { animation:none !important; } }
 `; }
 })();
