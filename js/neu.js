@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.68.0', items: ['🎧 Neu unter „Papillon folgen“: Musik vom Macher der App auf Spotify'] },
     { v: '3.67.0', items: ['🦋 Neuer Leitsatz: „Aus Handy-Zeit wird Zweisamkeit!“'] },
     { v: '3.66.0', items: ['⚡ Spiele zu zweit in Echtzeit: Züge und Würfel kommen sofort beim Schatz an – und der Spielstand geht nicht mehr verloren'] },
     { v: '3.65.0', items: ['💎 Neu unter „Empfehlungen“: Geschenkdiamant – ein echter Diamant mit eurer Botschaft (Werbung)'] },
