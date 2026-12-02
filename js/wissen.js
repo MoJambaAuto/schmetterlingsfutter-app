@@ -68,7 +68,17 @@
     'Brennnesseln sind eine Kinderstube: Tagpfauenauge, Kleiner Fuchs und Admiral legen ihre Eier darauf.',
     'Manche Falter trinken an Pfützen. Dort holen sie sich Salze, die im Nektar fehlen.',
     'Tagfalter sind wechselwarm. Morgens sonnen sie sich mit offenen Flügeln, bis sie warm genug zum Fliegen sind.',
-    'Ein Falter wächst nach dem Schlüpfen nicht mehr. Gewachsen wird nur als Raupe.'
+    'Ein Falter wächst nach dem Schlüpfen nicht mehr. Gewachsen wird nur als Raupe.',
+    'Beim Aurorafalter sind nur die Männchen an den Flügelspitzen orange. Die Weibchen sind nahezu rein weiß.',
+    'Der C-Falter trägt ein weißes „C“ auf der Unterseite der Hinterflügel – daher sein Name.',
+    'Der Distelfalter lässt sich vom Wind tragen und kommt so mit wenig Kraft sehr weit.',
+    'Der Faulbaumbläuling heißt auch Gartenbläuling und ist immer häufiger in Gärten zu finden.',
+    'Beim Sonnen faltet der Zitronenfalter die Flügel zusammen und stellt sich seitlich zur Sonne.',
+    'Nur die Zitronenfalter-Männchen leuchten gelb. Die Weibchen sind weißlich-grün.',
+    'Aurorafalter-Raupen sitzen oft mit dem Rücken nach unten an der Pflanze – so sind sie besonders gut getarnt.',
+    'C-Falter trinken gern an Beerensträuchern, manchmal sogar Beerensaft.',
+    'Von rund 2.500 Schmetterlingsarten in Nordrhein-Westfalen sind nur etwa fünf Prozent Tagfalter. Der Rest sind Nachtfalter.',
+    'Zitronenfalter machen im Sommer einen Sommerschlaf – erst im Frühherbst werden sie wieder munter.'
   ];
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   /* Liste des Monats: zuerst die Saison-Tatsachen, dann das Allgemeine – jeden zweiten Tag etwas zur Jahreszeit */
@@ -170,7 +180,19 @@
     { w: 1, s: 'Die meisten Schmetterlingsarten sind nachts unterwegs.', x: 'Tagfalter sind nur ein kleiner Teil – die große Mehrheit sind Nachtfalter.' },
     { w: 0, s: 'Ein Falter wächst nach dem Schlüpfen noch weiter.', x: 'Aus der Puppe kommt er in voller Größe. Gewachsen wird nur als Raupe.' },
     { w: 1, s: 'Der Rüssel eines Falters ist meist eingerollt wie eine Uhrfeder.', x: 'Zum Trinken rollt er ihn aus, danach wieder ein.' },
-    { w: 0, s: 'Der Schmetterling des Jahres 2026 ist das Tagpfauenauge.', x: 'Es ist der Dunkle Wiesenknopf-Ameisenbläuling – ein kleiner, zimtbrauner Spezialist feuchter Wiesen.' }
+    { w: 0, s: 'Der Schmetterling des Jahres 2026 ist das Tagpfauenauge.', x: 'Es ist der Dunkle Wiesenknopf-Ameisenbläuling – ein kleiner, zimtbrauner Spezialist feuchter Wiesen.' },
+    { w: 1, s: 'Nur beim Zitronenfalter-Männchen ist der Name Programm: Es ist zitronengelb.', x: 'Die Weibchen sind weißlich-grün.' },
+    { w: 0, s: 'Zitronenfalter sonnen sich mit weit ausgebreiteten Flügeln.', x: 'Sie falten die Flügel zusammen und stellen sich seitlich zur Sonne.' },
+    { w: 0, s: 'Aurorafalter-Weibchen haben kräftig orange Flügelspitzen.', x: 'Orange sind nur die Männchen. Die Weibchen sind nahezu rein weiß.' },
+    { w: 1, s: 'Der Aurorafalter überwintert als Puppe.', x: 'Er fliegt nur eine Generation pro Jahr, von April bis Juni.' },
+    { w: 1, s: 'Der C-Falter trägt seinen Namen wegen eines weißen „C“ auf den Hinterflügeln.', x: 'Das C sitzt auf der Unterseite der Hinterflügel.' },
+    { w: 0, s: 'C-Falter überwintern als Ei.', x: 'Sie überwintern als erwachsene Falter.' },
+    { w: 1, s: 'Der Distelfalter ist ein Wanderfalter.', x: 'Er lässt sich vom Wind tragen und kommt so mit wenig Kraft weit.' },
+    { w: 0, s: 'Der Distelfalter lebt nur in Europa.', x: 'Er kommt auch in Afrika, Asien, Nordamerika und Australien vor.' },
+    { w: 0, s: 'Die Raupen des Faulbaumbläulings fressen ausschließlich Faulbaum.', x: 'Sie fressen auch Brombeeren, Kreuzdorn, Johannisbeeren und Apfelbäume.' },
+    { w: 1, s: 'Es gibt rosa Raupen beim Faulbaumbläuling.', x: 'Neben den blassgrünen kommen auch rosa gefärbte vor.' },
+    { w: 1, s: 'Ein Zitronenfalter kann zehn bis elf Monate alt werden.', x: 'Er ist unser langlebigster Tagfalter.' },
+    { w: 0, s: 'In Nordrhein-Westfalen sind die meisten Schmetterlingsarten Tagfalter.', x: 'Nur etwa fünf Prozent sind Tagfalter, die anderen 95 Prozent Nachtfalter.' }
   ];
 
   /* ---------- Steckbrief an Ort und Stelle aufklappen (Knöpfe mit data-wiart) ---------- */

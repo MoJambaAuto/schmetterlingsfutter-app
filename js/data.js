@@ -94,7 +94,24 @@ window.LUZIFER_DATA = {
     "Wie du Fremde zu Freunden machst",
     "Deine Stimme, wenn du leise mit mir sprichst",
     "Dass du an mich glaubst, wenn ich es nicht tue",
-    "Einfach alles, was du bist – du bist perfekt für mich"
+    "Einfach alles, was du bist – du bist perfekt für mich",
+    "Wie du mich tröstest, ohne viele Worte",
+    "Dass du dich über Kleinigkeiten freuen kannst",
+    "Wie du mich ansiehst, wenn du denkst, ich merke es nicht",
+    "Dass du mich so nimmst, wie ich bin",
+    "Wie du dich für andere einsetzt",
+    "Dass du auch nach Jahren noch neugierig auf mich bist",
+    "Dein Lachen, wenn du dich nicht beherrschen kannst",
+    "Wie du dich an Kleinigkeiten erinnerst, die mir wichtig sind",
+    "Dass du mit mir schweigen kannst, ohne dass es unangenehm wird",
+    "Deine Art, den Tag leichter zu machen",
+    "Wie du deine Liebsten schützt",
+    "Dass du ehrlich zu mir bist, auch wenn es schwerfällt",
+    "Dein Blick für schöne Dinge",
+    "Wie du mich zum Mut anstachelst",
+    "Dass bei dir jeder Ort ein bisschen Zuhause wird",
+    "Dein Duft, den ich überall erkenne",
+    "Wie du Pläne machst – und wie du sie wieder über den Haufen wirfst"
   ],
 
   kisses: [
@@ -103,7 +120,21 @@ window.LUZIFER_DATA = {
     "💋 Ein Kuss auf die Stirn, einer auf die Nase, einer auf den Mund.",
     "💋 Halt kurz still … da! Hast du ihn gespürt?",
     "💋 Mein Lieblingsort für einen Kuss? Überall bei dir.",
-    "💋 Ein Kuss für jeden Tag, den ich dich vermisse. Das sind viele."
+    "💋 Ein Kuss für jeden Tag, den ich dich vermisse. Das sind viele.",
+    "💋 Ein Kuss, so leise, dass nur du ihn hörst, {r}.",
+    "💋 Ich schicke dir einen Kuss. Fang ihn mit dem Herzen.",
+    "💋 Ein Kuss für den Morgen, einer für den Abend – und einer ganz zwischendurch.",
+    "💋 Stell dir vor, ich küsse dich gerade auf die Schläfe. Jetzt.",
+    "💋 Dieser Kuss ist nicht für heute. Er ist für immer.",
+    "💋 Ein Kuss auf die Hand, {r} – für alles, was du für mich tust.",
+    "💋 Ich hab dir einen Kuss in die Tasche gesteckt. Schau nach.",
+    "💋 Ein kurzer Kuss, ein langer Gedanke an dich.",
+    "💋 Ein Kuss, ganz sacht, wie ein Schmetterling auf deiner Wange.",
+    "💋 Heute kommt der Kuss zuerst – dann alles andere.",
+    "💋 Ein Kuss gegen schlechte Laune, ohne Nebenwirkungen.",
+    "💋 Ich küsse dich in Gedanken – und es dauert ziemlich lange.",
+    "💋 Ein Kuss zum Aufwachen, {r}. Guten Morgen, mein Schatz.",
+    "💋 Ein Kuss für das, was du heute geschafft hast."
   ],
 
   hugs: [
@@ -112,7 +143,21 @@ window.LUZIFER_DATA = {
     "🤗 Komm her. Hier ist dein Platz. Direkt an meinem Herzen.",
     "🤗 Eine Umarmung, die genau so lange dauert, wie du sie brauchst.",
     "🤗 Augen zu. Tief atmen. Ich bin da.",
-    "🤗 Kuscheln ist meine liebste Sprache. Und ich habe dir viel zu sagen."
+    "🤗 Kuscheln ist meine liebste Sprache. Und ich habe dir viel zu sagen.",
+    "🤗 Eine Umarmung per Post: Hier ist sie, {r}. Mit allem Drum und Dran.",
+    "🤗 Lehn dich an. Ich halte dich.",
+    "🤗 Ich nehme dich jetzt in den Arm – und lasse so schnell nicht los.",
+    "🤗 Eine Umarmung, die nach Zuhause riecht.",
+    "🤗 Heute bist du dran: Ich halte, du ruhst dich aus.",
+    "🤗 Eine lange Umarmung, {r}, ohne dass einer etwas sagen muss.",
+    "🤗 Eine Umarmung für alles, was heute schwer war.",
+    "🤗 Ich schließe dich ein – mit beiden Armen und ganz viel Wärme.",
+    "🤗 Komm mal her, du. Ich brauche dich jetzt kurz ganz nah.",
+    "🤗 Ein Drücker von mir, {r}. Spürst du es?",
+    "🤗 Wenn Worte nicht reichen: Hier ist eine Umarmung.",
+    "🤗 Ich leihe dir meine Schulter – und den Rest von mir gleich dazu.",
+    "🤗 Eine Umarmung für zwischendurch. Sie hält bis heute Abend.",
+    "🤗 Ich drück dich, bis dein Tag wieder leichter ist."
   ],
 
   goodnight: [
@@ -280,7 +325,32 @@ window.LUZIFER_DATA = {
     { c: "frage", t: "Frag heute nach einem Traum von {r}, über den ihr lange nicht gesprochen habt." },
     { c: "neu", t: "Schlag heute etwas vor, das ihr noch nie zusammen gemacht habt. Klein reicht: neues Café, neuer Weg." },
     { c: "neu", t: "Tanzt heute Abend zu einem Lied in der Küche. Egal wie. Ein Lied." },
-    { c: "neu", t: "Such ein Rezept aus einem Land, in dem ihr noch nie wart, und kocht es am Wochenende." }
+    { c: "neu", t: "Such ein Rezept aus einem Land, in dem ihr noch nie wart, und kocht es am Wochenende." },
+    { c: "unaufgefordert", t: "Räum heute den Schreibtisch von {r} auf, ohne etwas wegzuwerfen." },
+    { c: "frage", t: "Frag {r} heute, welche Kleinigkeit dir {r} zuliebe leichter fällt, als du denkst." },
+    { c: "aufmerksamkeit", t: "Ruf {r} heute zwischendurch an – ohne Grund, nur zum Hören." },
+    { c: "neu", t: "Backt heute etwas, das keiner von euch schon einmal gebacken hat." },
+    { c: "unaufgefordert", t: "Schalte heute das Licht an, das {r} abends so gern mag." },
+    { c: "aufmerksamkeit", t: "Halte {r} heute die Tür auf – so, als wäre es der erste Tag." },
+    { c: "unaufgefordert", t: "Mach heute das Bett, bevor {r} danach schaut." },
+    { c: "aufmerksamkeit", t: "Küss {r} heute, bevor einer von euch aus dem Haus geht." },
+    { c: "unaufgefordert", t: "Mach heute die Wäsche, die sonst {r} gemacht hätte." },
+    { c: "unaufgefordert", t: "Räum heute das Auto oder den Rucksack auf und leg etwas Schönes hinein." },
+    { c: "neu", t: "Macht heute ein Foto von euch beiden mit einem lustigen Gesicht." },
+    { c: "aufmerksamkeit", t: "Sag {r} heute, dass du gern mit {r} gealtert werden willst." },
+    { c: "unaufgefordert", t: "Pack {r} heute einen kleinen Snack für unterwegs ein." },
+    { c: "dankbar", t: "Danke {r} heute für die Geduld, die {r} dir entgegenbringt." },
+    { c: "neu", t: "Setzt euch heute eine Stunde ohne Bildschirm hin und macht irgendetwas mit den Händen." },
+    { c: "dankbar", t: "Bedank dich heute bei {r} für die kleine Gewohnheit, die dir Halt gibt." },
+    { c: "neu", t: "Schaut heute zusammen einen Film aus dem Land, in das ihr noch reisen wollt." },
+    { c: "aufmerksamkeit", t: "Schick {r} heute ein Foto von etwas, das dich an {r} erinnert." },
+    { c: "frage", t: "Frag {r} heute, welcher Ort für {r} nach Zuhause riecht." },
+    { c: "aufmerksamkeit", t: "Erzähl {r} heute, woran du beim Aufwachen gedacht hast." },
+    { c: "unaufgefordert", t: "Spiel heute die Playlist, die {r} am liebsten hört." },
+    { c: "aufmerksamkeit", t: "Schau heute mit {r} zusammen aus dem Fenster und sagt euch, was ihr seht." },
+    { c: "aufmerksamkeit", t: "Frag {r} heute, was gerade am meisten Platz im Kopf braucht." },
+    { c: "frage", t: "Frag {r} heute, welcher Film euch beide am meisten verbindet." },
+    { c: "unaufgefordert", t: "Lad heute das Handy von {r} auf, wenn es fast leer ist." }
   ],
   piekCats: { aufmerksamkeit: "Aufmerksamkeit", unaufgefordert: "Unaufgefordert", dankbar: "Dankbarkeit", frage: "Zuhören", neu: "Etwas Neues" },
 
@@ -300,7 +370,15 @@ window.LUZIFER_DATA = {
     "Danke, dass du heute {d}. Das war nicht selbstverständlich – und ich hab's gesehen.",
     "{r}, ich hab heute gemerkt: du hast {d}. Danke. Ehrlich.",
     "Kleine Sache, große Wirkung: du hast {d}. Ich bin froh, dass es dich gibt.",
-    "Ohne großes Tamtam: Danke, dass du {d}. Ich weiß das zu schätzen."
+    "Ohne großes Tamtam: Danke, dass du {d}. Ich weiß das zu schätzen.",
+    "Danke, dass du heute {d}. Das hat mir gutgetan, {r}.",
+    "Ich wollte dir nur sagen: Du hast {d}. Das bedeutet mir viel.",
+    "Mir ist aufgefallen, dass du {d}. Danke dafür – von Herzen.",
+    "{r}, du hast {d}. Ich hab mich darüber gefreut, mehr als du denkst.",
+    "Heute habe ich gemerkt, wie gut es ist, dass du {d}. Danke.",
+    "Kein großes Wort, nur ein ehrliches: Danke, dass du {d}.",
+    "Du hast {d} – und mein Tag war dadurch besser. Danke.",
+    "Danke für diese Kleinigkeit: du hast {d}. Für mich ist das viel."
   ],
 
   /* ---- Erlebnis-Ideen ohne Kaufen (Chan & Mogilner: Erlebnisse binden stärker als Dinge) ---- */
@@ -310,7 +388,19 @@ window.LUZIFER_DATA = {
     { icon: "🚆", title: "Tagesausflug in eine Stadt, in der ihr noch nie wart" },
     { icon: "📸", title: "Fotospaziergang: jeder macht 10 Bilder vom anderen" },
     { icon: "✉️", title: "Ein handgeschriebener Brief – drei Seiten, keine Abkürzung" },
-    { icon: "🎶", title: "Konzert oder offene Bühne, Überraschung bis zur Tür" }
+    { icon: "🎶", title: "Konzert oder offene Bühne, Überraschung bis zur Tür" },
+    { icon: "🌌", title: "Sterne schauen: Decke, Tee und zehn Minuten Stille" },
+    { icon: "🥾", title: "Eine Wanderung ohne Ziel – bis ihr einen schönen Platz findet" },
+    { icon: "📖", title: "Eine Stunde gegenseitig vorlesen, jeder ein Kapitel" },
+    { icon: "🧺", title: "Picknick an einem Ort, an dem ihr noch nie gegessen habt" },
+    { icon: "🎲", title: "Spieleabend mit einem Spiel, das ihr noch nie gespielt habt" },
+    { icon: "🍲", title: "Gemeinsam ein Gericht aus einem fremden Land kochen" },
+    { icon: "🕯️", title: "Ein Abend ohne Bildschirme, nur Kerzen und Gespräche" },
+    { icon: "🚲", title: "Eine Radtour mit Eis als Ziel" },
+    { icon: "🎨", title: "Gemeinsam ein Bild malen – jeder abwechselnd ein Strich" },
+    { icon: "💌", title: "Zeitkapsel: Wünsche aufschreiben und in einem Jahr öffnen" },
+    { icon: "🌧️", title: "Spaziergang im Regen, danach heiße Schokolade" },
+    { icon: "📷", title: "Fotos aus dem ersten Jahr anschauen und Geschichten erzählen" }
   ],
 
   milestones: [
