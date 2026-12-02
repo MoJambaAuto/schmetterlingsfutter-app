@@ -16,7 +16,7 @@
   const ART = [
     { n: 'Kohlweißling', fly: 'April – Oktober', food: 'Kohl und andere Kreuzblütler', plus: 'Es gibt den Großen und den Kleinen Kohlweißling. Beide fliegen in mehreren Generationen pro Jahr.', love: 'Häufig heißt nicht gewöhnlich – wie die kleinen Gesten im Alltag.' },
     { n: 'Zitronenfalter', fly: 'Februar – Oktober, überwintert als Falter', food: 'Faulbaum und Kreuzdorn', plus: 'Nur die Männchen sind zitronengelb, die Weibchen blass grünlich-weiß.', love: 'Hält durch, auch wenn es mal frostig wird.' },
-    { n: 'Hauhechel-Bläuling', fly: 'Mai – September', food: 'Hornklee, Hauhechel und andere Schmetterlingsblütler', plus: 'Ameisen umsorgen die Raupen – dafür bekommen sie süße Tröpfchen.', love: 'Wer genau hinsieht, entdeckt mehr Farbe.' },
+    { n: 'Idas-Bläuling', fly: 'Juni – August', food: 'Besenginster, Heidekraut und Hornklee', plus: 'Ein echter Heide-Falter: Ameisen bewachen und pflegen seine Raupen – dafür bekommen sie süße Tröpfchen.', love: 'Wer genau hinsieht, entdeckt mehr Farbe.' },
     { n: 'Kleiner Fuchs', fly: 'März – Oktober, überwintert als Falter', food: 'Brennnessel', plus: 'Die jungen Raupen leben gesellig in einem gemeinsamen Gespinst.', love: 'Liebt, was andere links liegen lassen.' },
     { n: 'Tagpfauenauge', fly: 'März – Oktober, überwintert als Falter', food: 'Brennnessel', plus: 'Gestört reibt er die Flügel aneinander – das zischt leise.', love: 'Zeigt seine schönste Seite, wenn es darauf ankommt.' },
     { n: 'Admiral', fly: 'Mai – Oktober', food: 'Brennnessel', plus: 'Immer mehr Admirale überwintern inzwischen auch bei uns, statt in den Süden zu ziehen.', love: 'Fliegt weit – und findet doch zurück.' },

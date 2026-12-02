@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.69.3', items: ['🦋 Echte Falter in der Heide und im Schmetterlingsbuch – aus einem Naturkunde-Buch von 1895', '🌸 Heide und „Falter zu Besuch“ stehen jetzt unter „Falterwelt“'] },
     { v: '3.69.0', items: ['👑 Neues Duell: Königsflug – das älteste Brettspiel der Welt, mit echten Faltern aus einem Naturkunde-Buch von 1895'] },
     { v: '3.68.0', items: ['🎧 Neu unter „Papillon folgen“: Musik vom Macher der App auf Spotify'] },
     { v: '3.67.0', items: ['🦋 Neuer Leitsatz: „Aus Handy-Zeit wird Zweisamkeit!“'] },

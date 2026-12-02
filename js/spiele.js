@@ -394,7 +394,7 @@
   }
 
   /* ======================= Katalog „Spielen“ (3.43.0) =======================
-     Regale statt Reiter: zuerst „Du bist dran“, dann Duell · Miteinander · Draußen · Kreativ · Zweisamkeit – jedes Spiel genau einmal.
+     Regale statt Reiter: zuerst „Du bist dran“, dann Duell · Miteinander · Falterwelt · Draußen · Kreativ · Zweisamkeit – jedes Spiel genau einmal.
      Die flache Reihenfolge Überschrift → Kacheln bleibt, weil spiele2.js seine Kacheln hinter die Überschrift „Duell“ setzt. */
   const openRounds = (kind) => Object.values(games()).filter((g) => g.kind === kind && g.turn !== 'done').sort((a, b) => b.updated - a.updated);
   const CHIP = { turn: () => '<span class="chip-st turn">Du bist dran</span>', ready: () => '<span class="chip-st ready">Ergebnis da</span>', wait: () => '<span class="chip-st wait">' + esc(you()) + ' ist dran</span>' };
@@ -444,11 +444,12 @@
     box.appendChild(tile('🤝', 'Gemeinsam', '', () => { L.showSub('play', 'gemeinsam'); if (P()) P().renderDecks(); window.scrollTo(0, 0); }, hotExtra(hot.gemeinsam)));
     box.appendChild(tile('🔥', 'Worauf habt ihr heute Bock?', '', () => P().playDeck('bock')));
     box.appendChild(tile('💬', 'Klartext', '', () => { L.showSub('play', 'klartext'); if (window.LZN && window.LZN.render) window.LZN.render(); window.scrollTo(0, 0); }, hotExtra(hot.klartext)));
+    sec('Falterwelt'); /* 3.69.3: Heide und Falter zu Besuch spielen drinnen – eigenes Regal statt „Draußen“ (Mo 02.12.2026) */
+    box.appendChild(tile('🌸', 'Papillon in der Heide', '', heide));
+    box.appendChild(tile('✨', 'Falter zu Besuch', '', ext('LZA', (A) => A.visit())));
     sec('Draußen');
     box.appendChild(tile('💞', 'Falterspaziergang', '', ext('LZJ', (J) => J.open()))); /* 3.49.0: Falterjagd → Falterspaziergang */
     if (window.LZPF && window.LZPF.available()) box.appendChild(tile('🧭', 'Liebespfade', '', () => window.LZPF.open(), window.LZPF.active() ? { chip: '<span class="chip-st turn">Läuft</span>', st: 'turn' } : null)); /* 3.52.0 */
-    box.appendChild(tile('✨', 'Falter zu Besuch', '', ext('LZA', (A) => A.visit())));
-    box.appendChild(tile('🌸', 'Papillon in der Heide', '', heide));
     sec('Kreativ');
     box.appendChild(tile('🎤', 'Bühne', '', () => { if (window.LZBU && window.LZBU.open) window.LZBU.open(); else L.showSub('play', 'buehne'); window.scrollTo(0, 0); }));
     box.appendChild(tile('🎵', 'Musik', '', () => { L.showSub('play', 'music'); window.scrollTo(0, 0); }));

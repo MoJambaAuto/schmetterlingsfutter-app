@@ -128,13 +128,14 @@
      ===================================================================== */
   /* 3.32.0 (Idee von Mos Tochter): Es geht nach dem ersten Falter weiter. Jede Generation läuft wieder von Ei über Raupe
      und Kokon zum Falter – und jeder neue Falter ist eine Stufe seltener und schöner. Alle landen im Schmetterlingsbuch.
-     Reihenfolge: 9 Arten (Bilder aus img/falter.webp, gleiche Tafel wie die 3D-Heide), danach Prachtformen ohne Ende. */
+     Reihenfolge: 9 Arten (Bilder aus img/falter.webp, gleiche Tafel wie die 3D-Heide), danach Prachtformen ohne Ende.
+     3.69.3: Tafel aus echten, gemeinfreien Faltern (Dr. F. Nemos, „Europas bekannteste Schmetterlinge“, 1895); Feld 7 = Dukatenfalter, Feld 8 = Papillon. */
   const STAGE_UI = [['🥚', 'Ein Ei'], ['🐛', 'Eine Raupe'], ['kokon', 'Ein Kokon']];
   const DAY_CAP = 6;
   const LADDER = [
     { n: 'Kohlweißling', r: 'Häufig', f: 'Der häufigste Tagfalter in unseren Gärten. Seine Raupen lieben Kohl – daher der Name.' },
     { n: 'Zitronenfalter', r: 'Häufig', f: 'Einer der langlebigsten Falter Europas: Er überwintert als Falter und kann fast ein Jahr alt werden.' },
-    { n: 'Hauhechel-Bläuling', pn: 'Bläuling', r: 'Verbreitet', f: 'Nur die Männchen sind so leuchtend blau, die Weibchen tragen Braun mit orangen Tupfen.' },
+    { n: 'Idas-Bläuling', pn: 'Bläuling', r: 'Verbreitet', f: 'Nur die Männchen sind so leuchtend blau, die Weibchen tragen Braun. Er liebt Heide und Ginster.' }, /* 3.69.3: Bild = Idas-Bläuling (Nemos 1895) */
     { n: 'Kleiner Fuchs', pn: 'Fuchs', r: 'Verbreitet', f: 'Seine Raupen fressen Brennnesseln. Im Frühling gehört er zu den ersten Faltern im Garten.' },
     { n: 'Tagpfauenauge', g: 'n', r: 'Besonders', f: 'Die großen Augenflecken erschrecken Vögel. Er überwintert gern in Kellern und Schuppen.' },
     { n: 'Admiral', r: 'Besonders', f: 'Ein Wanderfalter: Viele fliegen jedes Jahr aus dem Süden über die Alpen zu uns.' },

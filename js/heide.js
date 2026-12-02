@@ -1,4 +1,5 @@
-/* Papillon in der Heide – kleines 3D-Spiel (Three.js r160, lazy geladen). 3.28.0: Falter aus echter Bildtafel (img/falter.webp, KI-erzeugt), weichere Landschaft.
+/* Papillon in der Heide – kleines 3D-Spiel (Three.js r160, lazy geladen). 3.28.0: Falter aus Bildtafel img/falter.webp, weichere Landschaft.
+   3.69.3: Tafel jetzt aus echten, gemeinfreien Faltern (Dr. F. Nemos, 1895) statt KI-Bildern; Feld 7 Dukatenfalter (Goldener Falter), Feld 8 Papillon.
    Fliegen mit virtuellem Stick, Schmetterlinge antippen zum Fangen. Runde 150 s.
    Ergebnis in S.heide = { best, runden, summe, arten:{id:anzahl}, letzte:{pts,datum,arten} }.
    Schnittstelle für andere Bausteine: window.LZH = { open, ARTEN, stand } */
