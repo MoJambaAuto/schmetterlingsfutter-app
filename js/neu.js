@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.71.0', items: ['💭 Neu: „Weißt du noch …?“ – jeden Tag eine Erinnerungsfrage', '📅 Neu: Date-Idee der Woche', '🦋 Mehr Falter-Wissen und Quiz'] },
     { v: '3.70.0', items: ['✨ Viel mehr Abwechslung: Fragen, Flügelschläge, Falter-Wissen und Quiz wiederholen sich viel später – dazu mehr Küsse, Umarmungen, Danke-Sätze und Erlebnis-Ideen'] },
     { v: '3.69.3', items: ['🦋 Echte Falter in der Heide und im Schmetterlingsbuch – aus einem Naturkunde-Buch von 1895', '🌸 Heide und „Falter zu Besuch“ stehen jetzt unter „Falterwelt“'] },
     { v: '3.69.0', items: ['👑 Neues Duell: Königsflug – das älteste Brettspiel der Welt, mit echten Faltern aus einem Naturkunde-Buch von 1895'] },
