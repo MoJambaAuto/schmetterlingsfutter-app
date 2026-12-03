@@ -5,7 +5,7 @@
    - Fehlt etwas (kein Netz, Dienst weg), zeigt die App wie bisher ihre eingebauten Inhalte. Nichts bricht.
    - Beide Handys eines Paares sehen am selben Tag dieselben Inhalte (die Engine plant jeden Tag fest).
    - Es wird nichts gesendet außer dem üblichen Abruf einer Datei (keine Kennung, keine Einträge).
-   Schnittstelle: window.LZT.heute('frage'|'piek'|'wissen'|'quiz') → Eintrag oder null; Ereignis 'lzt-neu' nach dem Laden. */
+   Schnittstelle: window.LZT.heute('frage'|'piek'|'wissen'|'quiz'|'erinnerung'|'date') → Eintrag oder null; Ereignis 'lzt-neu' nach dem Laden. */
 (function () {
   'use strict';
   const D = window.LUZIFER_DATA, L = window.LZ; if (!D || !L) return;
@@ -13,7 +13,7 @@
   const C = (k) => window.LZS && window.LZS.count(k);
   const URL_FEED = 'https://mojambaauto.github.io/amazon-engine/feed/inhalte/naechste-tage.json';
   const KEY = 'sf_tagesfutter', KEY_QUIZ = 'sf_tagesfutter_quiz';
-  const ARTEN = ['frage', 'piek', 'wissen', 'quiz'];
+  const ARTEN = ['frage', 'piek', 'wissen', 'quiz', 'erinnerung', 'date'];
 
   const lies = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* Speicher voll: dann eben ohne */ } };
@@ -68,15 +68,21 @@
     c.innerHTML = '<span class="eyebrow wi-eb">💬 Frage des Tages</span><span class="wi-t">' + esc(L.fmt(f.t)) + '</span>';
   }
   function sheet() {
-    const f = heute('frage'), q = heute('quiz'); if (!f) return;
+    const f = heute('frage'), q = heute('quiz'), er = heute('erinnerung'); if (!f) return;
     const r = (S() && S().receiver) || 'deinem Schatz';
     L.openSheet('<h3>💬 Frage des Tages</h3><p class="wi-big">' + esc(L.fmt(f.t)) + '</p>' +
       '<div class="row wrap" style="justify-content:center;margin-bottom:18px"><button class="pill-btn primary" data-send>An ' + esc(r) + ' schicken</button></div>' +
+      (er ? '<h3 style="margin-top:6px">💭 Weißt du noch …?</h3><p class="wi-big" style="font-size:19px">' + esc(L.fmt(er.t)) + '</p><div class="row wrap" style="justify-content:center;margin-bottom:18px"><button class="pill-btn primary" data-send-er>An ' + esc(r) + ' schicken</button></div>' : '') +
       (q ? '<h3 style="margin-top:6px">🦋 Wahr oder Falter?</h3><p class="wi-big" style="font-size:19px">' + esc(q.s) + '</p><div id="tfQ"></div>' : '') +
       '<div class="row wrap" style="justify-content:center;margin-top:10px"><button class="pill-btn ghost" data-cancel>Schließen</button></div>', (sh) => {
       sh.querySelector('[data-send]').onclick = () => {
         C('tf_send'); const t = L.fmt(f.t);
         if (window.LZP) window.LZP.sendOrShare(t, 'Frage des Tages'); else L.shareText('💬 ' + t + '\n— ' + ((S() && S().sender) || ''));
+      };
+      const se = sh.querySelector('[data-send-er]');
+      if (se) se.onclick = () => {
+        C('tf_send_er'); const t = L.fmt(er.t);
+        if (window.LZP) window.LZP.sendOrShare(t, 'Weißt du noch …?'); else L.shareText('💭 ' + t + '\n— ' + ((S() && S().sender) || ''));
       };
       sh.querySelector('[data-cancel]').onclick = L.closeSheet;
       if (!q) return;
@@ -92,10 +98,35 @@
     });
   }
 
+  /* ---------- Karte „Date-Idee der Woche“ (Montag bis Sonntag dieselbe) ---------- */
+  function renderDate() {
+    const x = heute('date'), c0 = $('dtCard');
+    if (!x) { if (c0) c0.remove(); return; }
+    const at = $('tfCard') || $('wiCard') || $('bflyCard') || $('piekCard'); if (!at) return;
+    let c = c0;
+    if (!c) { c = document.createElement('button'); c.type = 'button'; c.id = 'dtCard'; c.className = 'card soft wi-card'; c.setAttribute('aria-label', 'Date-Idee der Woche öffnen'); c.onclick = () => { C('dt_card'); dateSheet(); }; }
+    if (at.nextElementSibling !== c) at.after(c);
+    const sig = L.todayKey() + '|' + x.id; if (c.dataset.sig === sig) return; c.dataset.sig = sig;
+    c.innerHTML = '<span class="eyebrow wi-eb">📅 Date-Idee der Woche</span><span class="wi-t">' + esc(L.fmt(x.t)) + '</span>';
+  }
+  function dateSheet() {
+    const x = heute('date'); if (!x) return;
+    const r = (S() && S().receiver) || 'deinem Schatz';
+    L.openSheet('<h3>📅 Date-Idee der Woche</h3><p class="wi-big">' + esc(L.fmt(x.t)) + '</p>' +
+      '<div class="row wrap" style="justify-content:center;margin-bottom:10px"><button class="pill-btn primary" data-send>An ' + esc(r) + ' schicken</button></div>' +
+      '<div class="row wrap" style="justify-content:center"><button class="pill-btn ghost" data-cancel>Schließen</button></div>', (sh) => {
+      sh.querySelector('[data-send]').onclick = () => {
+        C('dt_send'); const t = L.fmt(x.t);
+        if (window.LZP) window.LZP.sendOrShare(t, 'Date-Idee der Woche'); else L.shareText('📅 ' + t + '\n— ' + ((S() && S().sender) || ''));
+      };
+      sh.querySelector('[data-cancel]').onclick = L.closeSheet;
+    });
+  }
+
   window.LZT = { heute, laden, renderCard, sheet, _feed: URL_FEED };
-  document.addEventListener('lzt-neu', renderCard);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { laden(); renderCard(); } });
+  document.addEventListener('lzt-neu', () => { renderCard(); renderDate(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { laden(); renderCard(); renderDate(); } });
   window.addEventListener('online', () => laden());
   /* nach dem Aufbau der Startseite (wissen.js legt die Wissenskarte an) */
-  setTimeout(() => { renderCard(); laden(); }, 0);
+  setTimeout(() => { renderCard(); renderDate(); laden(); }, 0);
 })();
