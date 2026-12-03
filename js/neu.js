@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.71.3', items: ['👑 Königsflug auf zwei Handys: Züge kommen auch bei wackeligem Netz an, Würfe des Schatzes erscheinen zuverlässiger', '🌸 Beide sehen jetzt, warum jemand noch einmal würfelt'] },
     { v: '3.71.2', items: ['📷 Handys verbinden per Code-Scan funktioniert wieder'] },
     { v: '3.71.1', items: ['👑 Königsflug lässt sich auf zwei Handys wieder starten – der Start-Knopf wird frei, sobald euer Schatz antwortet'] },
     { v: '3.71.0', items: ['💭 Neu: „Weißt du noch …?“ – jeden Tag eine Erinnerungsfrage', '📅 Neu: Date-Idee der Woche', '🦋 Mehr Falter-Wissen und Quiz'] },

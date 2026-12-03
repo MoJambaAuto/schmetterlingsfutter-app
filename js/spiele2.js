@@ -210,8 +210,17 @@
   let retrying = false;
   async function retryUnsent() {
     if (retrying || !on() || (P().online && !P().online())) return; retrying = true;
-    try { for (const g of Object.values(store())) { if (g.unsent && g.mode === 'relay' && !g.ab) { g.n--; g.unsent = false; await commit(g); } } } finally { retrying = false; }
+    try { for (const g of Object.values(store())) { if (g.unsent && g.mode === 'relay' && !g.ab) { g.n--; g.unsent = false; await commit(g, { retry: 1 }); } } } finally { retrying = false; }
   }
+  /* 3.71.3: Bei wackeligem Mobilnetz meldet das Handy weiter „online“ – es kommt kein online-Ereignis, und der Zug blieb liegen, bis man das
+     Spiel schloss und neu öffnete (für beide sah das aus wie „hängt“). Jetzt versucht die App es von selbst erneut: nach 3 s, dann langsamer, höchstens alle 30 s. */
+  let unsentT = 0, unsentWait = 3000;
+  const anyUnsent = () => Object.values(store()).some((g) => g.unsent && g.mode === 'relay' && !g.ab);
+  function unsentLater() {
+    if (unsentT) return;
+    unsentT = setTimeout(async () => { unsentT = 0; try { await retryUnsent(); } catch (e) {} if (anyUnsent()) { unsentWait = Math.min(30000, Math.round(unsentWait * 1.6)); unsentLater(); } else unsentWait = 3000; }, unsentWait);
+  }
+  setTimeout(() => { if (anyUnsent()) unsentLater(); }, 4000);
   window.addEventListener('online', () => setTimeout(retryUnsent, 800));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(retryUnsent, 800); });
 
@@ -221,7 +230,7 @@
     if (g.mode === 'relay') {
       /* 3.48.3: eigenes Spiel geht als 'new', bis eine Sendung angekommen ist – sonst legt die App des Schatzes es nie an */
       try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: g.turn, prize: g.prize, winner: g.winner || null, op: g.n === 1 || (g.mine && !g.annc) ? 'new' : 'move' }); g.annc = 1; g.unsent = false; L.save(); }
-      catch (e) { L.toast('Senden fehlgeschlagen – der Zug ist gespeichert, nochmal öffnen und erneut senden'); g.unsent = true; L.save(); }
+      catch (e) { if (!(opts && opts.retry)) L.toast('📡 Kein Netz – dein Zug wird gesendet, sobald es wieder geht'); g.unsent = true; L.save(); unsentLater(); }
     }
     if (g.turn === 'done') finish(g);
     render(); refreshOutside();
@@ -233,7 +242,7 @@
     if (g.mode !== 'relay' || !on() || g.n) return;
     g.n = 1; g.updated = Date.now(); annP[g.id] = 1; L.save();
     try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'new', live: true }); g.annc = 1; }
-    catch (e) { g.unsent = true; }
+    catch (e) { g.unsent = true; unsentLater(); }
     delete annP[g.id]; L.save();
     if (g.annc && curId === g.id && live2(g)) sendQuiet(g, 'watch'); // erst jetzt kennt der Schatz das Spiel
   }
@@ -835,6 +844,14 @@
       else if (!moves.length) msg = r === 0 ? 'Alle Flügel zu – diesmal kein Flug.' : 'Kein Feld frei – diesmal kein Flug.';
       else msg = moves.length === 1 ? 'Tippe den leuchtenden Falter an.' : 'Tippe einen leuchtenden Falter an.';
     }
+    /* 3.71.3: Der Grund steht jetzt auf BEIDEN Handys – vorher sah nur, wer dran war, warum nochmal gewürfelt wird oder der Zug ausfiel */
+    const lst = st.last || {};
+    if (cur && live && st.phase === 'roll' && lst.k === 'none' && lst.pl !== cur && g.mode === 'relay') msg = esc(you()) + ' konnte nicht ziehen – du würfelst.';
+    if (cur && g.mode === 'relay' && !myTurn(g)) {
+      if (st.phase === 'roll' && lst.k === 'move' && lst.again && lst.pl === cur) msg = '🌸 Blüte – ' + esc(you()) + ' würfelt noch einmal.';
+      else if (st.phase === 'roll' && lst.k === 'none' && lst.pl === g.me) msg = 'Kein Zug möglich – ' + esc(you()) + ' würfelt.';
+      else if (st.phase === 'move' && !moves.length) msg = r === 0 ? 'Alle Flügel zu – kein Flug für ' + esc(you()) + '.' : 'Kein Feld frei – kein Flug für ' + esc(you()) + '.';
+    }
     const nameNow = cur ? nameOf(g, cur) : '';
     el.innerHTML = playersHtml(g, (p) => '🏡 ' + kfHome(st, p) + '/7', cur) +
       '<div class="kf-stage"><canvas class="kf-fx"></canvas>' + svg + '<div class="kf-toast" aria-live="polite"></div></div>' +
@@ -987,8 +1004,8 @@
 
   /* ---------- Bildschirm ---------- */
   const RENDER = { koenig: koenigRender, raupe: raupeRender, wiese: wieseRender, wuerfel: wuerfelRender, beete: beeteRender, wanderzug: wanderRender, quiz: quizRender };
-  let curId = null;
-  function waitHtml(g) { return Date.now() - (liveSeen[g.id] || 0) < 120000 ? '<div class="g2-wait g2-live"><span class="g2-livedot"></span>' + esc(you()) + ' spielt gerade – du schaust live zu</div>' : '<div class="g2-wait">⏳ ' + esc(you()) + ' ist dran. Du bekommst Bescheid.</div>'; }
+  let curId = null, wantOpen = null;
+  function waitHtml(g) { if (g.unsent) return '<div class="g2-wait">📡 Dein Zug wird gesendet …</div>'; /* 3.71.3 */ return Date.now() - (liveSeen[g.id] || 0) < 120000 ? '<div class="g2-wait g2-live"><span class="g2-livedot"></span>' + esc(you()) + ' spielt gerade – du schaust live zu</div>' : '<div class="g2-wait">⏳ ' + esc(you()) + ' ist dran. Du bekommst Bescheid.</div>'; }
   function open(id) {
     const g = store()[id]; if (!g) return;
     if (g.ab) { const r = g.dup && relayRun(g.kind); if (r) return open(r.id); L.toast(KINDS[g.kind].icon + ' Dieses Spiel wurde beendet'); return; } /* 3.48.3: altes Doppel → laufendes Spiel */
@@ -1031,8 +1048,8 @@
   function liveStart(g) {
     liveStop(null); if (!g || g.mode !== 'relay' || g.turn === 'done' || !on()) return;
     if (E()) E().start(); /* 3.66.0 */
-    if (!annP[g.id]) sendQuiet(g, 'watch'); /* 3.48.3: läuft die Ankündigung noch, meldet announce() das Zuschauen danach */ watchT = setInterval(() => { const x = store()[curId]; if (x && x.turn !== 'done' && document.visibilityState === 'visible') sendQuiet(x, 'watch'); }, 60000);
-    let tick = 0; pollT = setInterval(() => { const x = store()[curId]; if (!x || x.turn === 'done') return; if (E() && E().ready() && (++tick % 8)) return; /* 3.66.0: mit Echtzeit nur noch alle 20 s zur Sicherheit */ if (document.visibilityState === 'visible') P().pull(true, true); }, 2500);
+    if (!annP[g.id]) sendQuiet(g, 'watch'); /* 3.48.3: läuft die Ankündigung noch, meldet announce() das Zuschauen danach */ watchT = setInterval(() => { const x = store()[curId]; if (x && x.turn !== 'done' && document.visibilityState === 'visible') sendQuiet(x, 'watch'); }, 30000); /* 3.71.3: alle 30 s statt 60 s – geht eine Meldung verloren, reißt das Live-Zuschauen nicht ab */
+    let tick = 0; pollT = setInterval(() => { const x = store()[curId]; if (!x || x.turn === 'done') return; if (E() && E().partnerOnline() && (++tick % 3)) return; /* 3.66.0: mit Echtzeit seltener – 3.71.3: nur wenn BEIDE Handys in Echtzeit verbunden sind, und dann alle 7,5 s statt 20 s. Vorher holte ein Handy mit eigener Echtzeit nur alle 20 s ab, auch wenn die Echtzeit des Schatzes ausgefallen war: Würfe kamen nicht, der Zugwechsel bis zu 20 s zu spät */ if (document.visibilityState === 'visible') P().pull(true, true); }, 2500);
     P().pull(true, true);
   }
   function liveStop(g) { if (E() && g !== null) E().stop(); if (pollT) clearInterval(pollT); if (watchT) clearInterval(watchT); pollT = watchT = null; if (g && g.mode === 'relay' && g.turn !== 'done') sendQuiet(g, 'unwatch'); }
@@ -1126,16 +1143,25 @@
     if (obj.dup) {
       if (g && live2(g)) {
         g.ab = true; g.dup = 1; g.finished = true; g.turn = 'done'; g.winner = null; g.n = Math.max(g.n, obj.n); g.updated = Date.now(); markRead(g.id); L.save();
-        if (curId === g.id) { close(); const k = relayRun(g.kind); if (k) open(k.id); L.toast(KINDS[g.kind].icon + ' Doppeltes Spiel beendet – ihr spielt im neueren weiter'); }
+        if (curId === g.id) { close(); const k = relayRun(g.kind);
+          /* 3.71.3: Kam die Aufräum-Meldung (Echtzeit) vor dem neuen Spiel (Postfach) an, stand man ohne Spiel da. Jetzt: sofort abholen und das gemeinsame Spiel öffnen, sobald es da ist. */
+          if (k) open(k.id); else { const wo = wantOpen = { kind: g.kind, until: Date.now() + 30000 }; if (P()) P().pull(true, true);
+            const iv = setInterval(() => { if (wantOpen !== wo || Date.now() > wo.until) return clearInterval(iv); const k2 = relayRun(wo.kind); if (k2) { clearInterval(iv); wantOpen = null; if (!curId) open(k2.id); return; } if (P()) P().pull(true, true); }, 2000); }
+          L.toast(KINDS[g.kind].icon + ' ' + you() + ' hat gleichzeitig gestartet – ihr spielt zusammen in einem Spiel'); }
         if (G()) G().renderHub();
       }
       return false;
     }
     const fresh = !g;
+    /* 3.71.3 Königsflug: Zwischenstand im selben Zug (Blüte → noch einmal würfeln) übernehmen, auch wenn er nicht live ankam – z. B. nach Bildschirm aus und wieder an */
+    if (g && obj.n === g.n && g.kind === 'koenig' && live2(g) && !myTurn(g) && !g.kfPending && !obj.ab && obj.turn === g.turn && obj.st && Number.isInteger(obj.st.seq) && obj.st.seq > ((g.st && g.st.seq) || 0)) {
+      g.st = obj.st; g.updated = Date.now(); L.save(); if (curId === g.id) render(); return false;
+    }
     if (!g) { if (obj.op !== 'new') return false; g = gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', mine: false, me: 'b', turn: 'a', n: 0, prize: String(obj.prize || '').slice(0, 60), created: created || Date.now(), updated: Date.now(), st: null }; }
     if (obj.n <= g.n) return false; // schon bekannt
     g.st = obj.st; g.n = obj.n; g.turn = ['a', 'b', 'done'].includes(obj.turn) ? obj.turn : g.turn; g.winner = obj.winner || null; g.updated = Date.now();
     if (obj.ab) { g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; }
+    g.unsent = false; /* 3.71.3: der Schatz ist schon weiter – ein liegengebliebener eigener Zug ist angekommen (Echtzeit) */
     /* 3.48.3: Gleichzeitig gestartet? Auf beiden Handys gewinnt das neuere Spiel. Ist das eingehende das ältere, endet es hier still. */
     let swap = false;
     if (fresh && live2(g)) {
@@ -1148,7 +1174,8 @@
     const s = S(); if (!s.inbox) s.inbox = []; s.inbox = s.inbox.filter((m) => !(m.t === 'spiel' && m.gid === g.id));
     s.inbox.push({ id: uid('m'), t: 'spiel', gid: g.id, text, at: created || Date.now(), read: false });
     L.toast(text); L.save();
-    if (swap) open(g.id);
+    const want = fresh && wantOpen && wantOpen.kind === g.kind && Date.now() < wantOpen.until && live2(g) && !curId; if (fresh && wantOpen && wantOpen.kind === g.kind) wantOpen = null;
+    if (swap || want) open(g.id);
     else if (curId === g.id) { if (g.ab) close(); else { render(); if (g.turn === 'done') finish(g); } }
     if (G()) G().renderHub();
     return true;
@@ -1414,7 +1441,7 @@
 .kf-roll:active { transform:scale(.94); } .kf-roll.ghost { visibility:hidden; animation:none; }
 @keyframes kfPulse { 0%, 100% { box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 8px 18px rgba(0,0,0,.45); } 50% { box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 8px 18px rgba(0,0,0,.45), 0 0 0 6px rgba(242,193,78,.18); } }
 .kf-leg { font-size:12.5px; color:var(--text-muted); margin:-2px 0 0; letter-spacing:.02em; }
-.kf-msg { font-size:16px; text-align:center; color:var(--text-soft); margin:2px 0 0; min-height:22px; }
+.kf-msg { font-size:18px; font-weight:700; text-align:center; color:var(--text); margin:4px 0 0; min-height:24px; }
 .kf-toast { position:absolute; left:50%; top:46%; transform:translate(-50%, -50%) scale(.8); opacity:0; pointer-events:none; font-family:var(--serif); font-size:34px; font-style:italic; font-weight:700; color:#fff4d6; text-shadow:0 2px 0 rgba(0,0,0,.4), 0 0 30px rgba(255,200,110,.9); transition:opacity .35s, transform .5s cubic-bezier(.2,1.5,.4,1); white-space:nowrap; z-index:3; }
 .kf-toast.show { opacity:1; transform:translate(-50%, -50%) scale(1); } .kf-toast.soft { font-size:26px; }
 .kf-credit { font-size:14px; color:var(--text-muted); margin-top:10px; line-height:1.4; }

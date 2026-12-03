@@ -28,7 +28,7 @@
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'snap') {
         ready = true; retry = 0; partnerOn = (m.online || []).some((d) => d !== me());
-        pingT = setInterval(() => { try { w.send('ping'); } catch (e) {} clearTimeout(pongT); pongT = setTimeout(() => { if (ws === w) { drop(); later(); } }, 10000); }, 25000);
+        pingT = setInterval(() => { try { w.send('ping'); } catch (e) {} clearTimeout(pongT); pongT = setTimeout(() => { if (ws === w) { drop(); later(true); } }, 6000); }, 10000); /* 3.71.3: alle 10 s statt 25 s prüfen – eine still abgerissene Verbindung (Funkzelle gewechselt) fällt nach höchstens 16 s auf statt nach 35 s */
         for (const it of m.items || []) { const obj = await P().dec(it.body); if (obj) emit(obj, { snap: true, own: !!it.own }); }
         readyCbs.forEach((f) => { try { f(); } catch (e) {} });
       } else if (m.t === 'presence') { partnerOn = (m.online || []).some((d) => d !== me()); }
