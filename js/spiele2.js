@@ -132,7 +132,7 @@
     if (on() && E()) E().probe(); /* 3.66.0: Stand aus dem Spielraum holen, falls dieses Handy ihn nicht kennt */
     const r = relayRun(kind); if (r) { open(r.id); if (again && !r.mine) L.toast(K.icon + ' ' + you() + ' hat schon ein neues Spiel gestartet'); return; }
     let mode = on() && partnerKnows(kind) ? K.def : 'pass'; let prize = '';
-    if (on() && !partnerKnows(kind) && Date.now() - askedAt > 600000) { askedAt = Date.now(); P().send({ t: 'hello', name: S().sender, pron: S().pron || '', g2ask: 1 }).catch(() => {}); } /* Antwort kommt mit der nächsten Abholung */
+    askKinds(); /* 3.71.1: fragt nach, solange unbekannt; Antwort schaltet das offene Fenster frei (g2kGot) */
     /* 3.46.0: ein Spiel an einem Handy blockiert keinen Start über zwei Handys – 3.48.3: ein neues Spiel ersetzt es aber */
     const run = Object.values(store()).filter((x) => x.kind === kind && x.mode === 'pass' && x.turn !== 'done').sort((a, b) => b.updated - a.updated);
     const runHtml = run.length ? '<div class="field"><label>Laufendes Spiel</label><div class="g2-run"><button type="button" class="pill-btn" data-run="' + esc(run[0].id) + '">▶ Weiterspielen · an einem Handy</button></div></div><label class="g2-newh">Neues Spiel – das laufende endet</label>' : '';
@@ -143,12 +143,12 @@
       '<div class="row" style="margin-top:6px"><button class="pill-btn ghost" data-cancel>Abbrechen</button><button class="pill-btn primary" data-go>Los geht’s</button></div>', (sh) => {
       const go = sh.querySelector('[data-go]'), pair = sh.querySelector('#g2Pair');
       const setMode = (m) => {
-        mode = m; const old = m === 'relay' && on() && !partnerKnows(kind); const off = (m === 'relay' && !on()) || old;
+        mode = m; const wait = m === 'relay' && on() && !g2kKnown(); const old = m === 'relay' && on() && !wait && !partnerKnows(kind); const off = (m === 'relay' && !on()) || old || wait; if (wait) askKinds(); /* 3.71.1: unbekannt ≠ zu alt */
         sh.querySelectorAll('#g2Mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-        sh.querySelector('#g2ModeHint').textContent = m === 'pass' ? 'Setzt euch zusammen und reicht das Handy hin und her.' : old ? 'Die App von ' + you() + ' kennt dieses Spiel noch nicht – erst die neueste Version laden. An einem Handy geht es sofort.' : off ? 'Dafür verbindet ihr zuerst eure Apps – danach spielt jeder auf dem eigenen Handy, auch von unterwegs.' : 'Jeder spielt auf dem eigenen Handy, Zug um Zug – auch über Entfernung.';
+        sh.querySelector('#g2ModeHint').textContent = m === 'pass' ? 'Setzt euch zusammen und reicht das Handy hin und her.' : wait ? 'Ich frage bei ' + you() + ' nach … das geht los, sobald dessen App offen und neu geladen ist.' : old ? 'Die App von ' + you() + ' kennt dieses Spiel noch nicht – erst die neueste Version laden. An einem Handy geht es sofort.' : off ? 'Dafür verbindet ihr zuerst eure Apps – danach spielt jeder auf dem eigenen Handy, auch von unterwegs.' : 'Jeder spielt auf dem eigenen Handy, Zug um Zug – auch über Entfernung.';
         pair.classList.toggle('hidden', !off || old); go.disabled = off;
       };
-      setMode(mode);
+      setMode(mode); sheetMode = () => { if (go.isConnected) setMode(mode); };
       sh.querySelectorAll('#g2Mode button').forEach((b) => b.onclick = () => setMode(b.dataset.m));
       pair.onclick = () => { L.closeSheet(); if (window.LZC) window.LZC.chooser(); };
       sh.querySelectorAll('[data-run]').forEach((b) => b.onclick = () => { L.closeSheet(); open(b.dataset.run); });
@@ -177,6 +177,11 @@
     });
   }
   /* 3.69.0: Neue Spielarten erst über zwei Handys anbieten, wenn die App des Schatzes sie kennt (Begrüßung hello.g2k). Ältere Spiele kennt jede Version. */
+  let sheetMode = null;
+  const g2kKnown = () => !!(P() && P().P && Array.isArray((P().P().partner || {}).g2k));
+  /* 3.71.1: Kopplungen aus der Zeit vor 3.69.0 kennen die Spielarten des Schatzes nicht – Frage höchstens alle 20 s, Antwort schaltet das offene Startfenster frei */
+  function askKinds() { if (on() && !g2kKnown() && Date.now() - askedAt > 20000) { askedAt = Date.now(); P().send({ t: 'hello', name: S().sender, pron: S().pron || '', g2ask: 1 }).catch(() => {}); } }
+  function g2kGot() { if (sheetMode) sheetMode(); }
   const KF_OLD = ['raupe', 'wiese', 'wuerfel', 'beete', 'wanderzug', 'quiz']; let askedAt = 0;
   const partnerKnows = (kind) => KF_OLD.includes(kind) || !!(P() && P().P && Array.isArray((P().P().partner || {}).g2k) && P().P().partner.g2k.includes(kind));
   function shuffle(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; }
@@ -1212,7 +1217,7 @@
   })();
   const style = document.createElement('style'); style.textContent = CSS(); document.head.appendChild(style);
   hook();
-  window.LZG2 = { helpShow, die3d, bfly, PC, newGame, open, games: store, received, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
+  window.LZG2 = { g2kGot, askKinds, helpShow, die3d, bfly, PC, newGame, open, games: store, received, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
     kf: { start: kfStart, roll: kfRoll, moves: kfMoves, apply: kfApply, sum: kfSum, home: kfHome } /* 3.69.0: Testhilfe Königsflug */ };
 
   function CSS() { return `

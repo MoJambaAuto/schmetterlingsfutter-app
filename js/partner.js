@@ -112,7 +112,8 @@
     if (!paired()) throw new Error('Nicht verbunden');
     if (window.LZR) obj = window.LZR.attach(obj);
     if (obj.t === 'hello' && window.LZW) obj = Object.assign({ likes: window.LZW.payload() }, obj);
-    if (obj.t === 'hello' && window.LZG2) obj = Object.assign({ g2k: Object.keys(window.LZG2.KINDS) }, obj); /* 3.69.0: Spielarten dieser Version – neue Spiele über zwei Handys erst, wenn beide sie kennen */
+    if (window.LZG2 && (obj.t === 'hello' || obj.t === 'msg')) obj = Object.assign({ g2k: Object.keys(window.LZG2.KINDS) }, obj); /* 3.71.1: auch Botschaften tragen die Spielarten mit */
+    if (false) obj = obj; /* 3.69.0: Spielarten dieser Version – neue Spiele über zwei Handys erst, wenn beide sie kennen */
     const at = Date.now();
     const body = await encrypt(Object.assign({ at }, obj));
     const quiet = QUIET[obj.t] || obj.live === true; /* 3.47.0: Live-Züge im offenen Spiel */
@@ -151,11 +152,13 @@
   }
   async function handleIncoming(obj, created) {
     const s = P(); const p = s.partner; const name = (obj.name || '').toString().slice(0, 18);
+    if (p && Array.isArray(obj.g2k) && obj.t !== 'hello') { p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20)); if (window.LZG2 && window.LZG2.g2kGot) window.LZG2.g2kGot(); } /* 3.71.1 */
     if (obj.t === 'hello') {
       const first = !p.name;
       if (name) p.name = name;
       if (typeof obj.pron === 'string') p.pron = obj.pron.slice(0, 20);
       if (Array.isArray(obj.g2k)) p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20));
+      if (Array.isArray(obj.g2k) && window.LZG2 && window.LZG2.g2kGot) { L.save(); window.LZG2.g2kGot(); } /* 3.71.1: offenes Startfenster neu bewerten */
       if (obj.g2ask && !obj.reply) send({ t: 'hello', name: S().sender, pron: S().pron || '', reply: true }).catch(() => {}); /* 3.69.0: Schatz fragt, welche Spiele diese App kennt */
       if (typeof obj.food === 'number' && window.LZX) { try { window.LZX.theirFood(obj.food); } catch (e) {} }
       if (name && S().receiver !== name) { S().receiver = name; L.renderHeader(); }
