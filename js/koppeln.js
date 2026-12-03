@@ -77,7 +77,8 @@
   function codeFrom(text) {
     const t = String(text || '').trim(); const m = /[?&]pair=([^&#\s]+)/.exec(t); const raw = m ? decodeURIComponent(m[1]) : t;
     const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return clean.length === 18 ? raw : '';
+    /* 3.71.2: Codes haben 18, 26 oder 32 Zeichen (seit 3.48.1 meist 32) – vorher nur 18, daher wurde jeder neue QR-Code abgelehnt */
+    return [18, 26, 32].includes(clean.length) && /^[A-Z0-9]+$/.test(clean) ? raw : '';
   }
   async function found(text) {
     const code = codeFrom(text);
