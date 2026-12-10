@@ -163,7 +163,8 @@
     $('pillReceiver').textContent = S.emojiR + ' ' + S.receiver;
     $('heartEmoji').textContent = S.emojiS;
     $('msgSig').textContent = '— ' + S.sender;
-    document.title = 'Schmetterlingsfutter ❤ ' + S.receiver;
+    /* 3.71.4: Ohne Einrichtung (z. B. Google) bleibt der Titel „kostenlose App für Paare“ statt „❤ Darling“ (S-SF-SEO-KEYWORDS-20261210) */
+    document.title = S.onboarded ? 'Schmetterlingsfutter ❤ ' + S.receiver : 'Schmetterlingsfutter – kostenlose App für Paare';
   }
 
   /* ---------- Navigation ---------- */
