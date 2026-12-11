@@ -241,3 +241,14 @@ html[data-view]:not([data-view="home"]) #app .occasion-chip { display:none; }
 #app .msg-card .heart-wrap { margin:0 auto 8px; width:72px; height:60px; }
 #app .msg-card .big-heart { width:72px; height:60px; filter:drop-shadow(0 0 10px var(--glow)); }
 #app .msg-card .pulse-ring { width:60px; height:60px; margin-left:-30px; }
+
+/* ---------- 3.74.0: Hoher Kontrast (Schalter unter „Aussehen“ oder Handy-Einstellung) ---------- */
+[data-contrast="hoch"] { --text:#fff; --text-soft:#fff; --text-muted:#fff; --line:rgba(255,255,255,.8); --line-soft:rgba(255,255,255,.55); --glass:rgba(0,0,0,.6); --glass-2:rgba(0,0,0,.5); --bg0:#08000c; --bg1:#12001a; --bg2:#08000c; --accent-deep:#a80f38; --accent-dark:#6e0a24; }
+[data-contrast="hoch"] body { text-shadow:none; }
+[data-contrast="hoch"] #app .card, [data-contrast="hoch"] #app .pill-btn, [data-contrast="hoch"] #app input, [data-contrast="hoch"] #modal .sheet { border:2px solid rgba(255,255,255,.85); }
+[data-contrast="hoch"] *:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+[data-contrast="hoch"] #app small, [data-contrast="hoch"] #app .about { color:#fff; opacity:1; }
+#app .switch small { display:block; font-size:16px; color:var(--text-muted); font-weight:400; margin-top:2px; }
+#modal .yr-list { display:flex; flex-direction:column; gap:10px; margin:6px 0 10px; }
+#modal .yr-row { display:flex; align-items:center; gap:12px; font-size:20px; font-weight:700; color:var(--text); }
+#modal .yr-i { font-size:28px; width:36px; text-align:center; }
