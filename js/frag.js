@@ -41,6 +41,8 @@
     ['Wir', '🎯', 'Was mag mein Schatz? Geschenke passend machen (Budget)', 'geschenk passend budget preis frau mann alter interessen schatz partner', '', () => { if (window.LZW) window.LZW.sheet('them'); }],
     ['Post', '↩', 'Auf eine Nachricht antworten (mit Bezug)', 'antworten antwort bezug worauf zitat reagieren nachricht postfach', '', () => { if (P()) P().inboxSheet(); }],
     ['Spielen', '👑', 'Königsflug (Königliches Spiel von Ur)', 'königsflug koenigsflug ur ur-spiel königliches spiel rosette rosetten mesopotamien ältestes brettspiel british museum würfel wuerfel falter', '', () => { if (window.LZG2) window.LZG2.newGame('koenig'); }],
+    ['Spielen', '🙋', 'Wer würde eher …?', 'wer würde eher wuerde ich oder du einig fragen spiel party lustig', '', () => { if (window.LZG2) window.LZG2.newGame('wer'); }],
+    ['Spielen', '🧠', 'Wie gut kennst du mich?', 'wie gut kennst du mich kennen raten quiz vorlieben fragen partner test', '', () => { if (window.LZG2) window.LZG2.newGame('kenn'); }],
     ['Spielen', '🦋', 'Wanderzug (Backgammon)', 'backgammon wanderzug brettspiel wuerfel würfel steine tric trac puff', '', () => { if (window.LZG2) window.LZG2.newGame('wanderzug'); }],
     ['Spielen', '🌼', 'Wiese durchsuchen (wie Schiffe versenken)', 'schiffe versenken verstecken suchen wiese raster treffer', '', () => { if (window.LZG2) window.LZG2.newGame('wiese'); }],
     ['Spielen', '🐛', 'Raupe rät (Wortraten)', 'galgenmaennchen galgenmännchen hangman wort raten buchstaben raupe', '', () => { if (window.LZG2) window.LZG2.newGame('raupe'); }],

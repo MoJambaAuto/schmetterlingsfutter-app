@@ -26,7 +26,9 @@
     wuerfel: { icon: '🎲', title: 'Würfelwiese', sub: '5 Würfel, 13 Kombinationen', modes: ['relay', 'pass'], def: 'relay' },
     beete: { icon: '🌸', title: 'Blumenbeete', sub: 'Zäune ziehen, Beete schließen', modes: ['pass', 'relay'], def: 'pass' },
     wanderzug: { icon: '🦋', title: 'Wanderzug', sub: 'Backgammon mit Raupen und Schmetterlingen', modes: ['relay', 'pass'], def: 'relay' },
-    quiz: { icon: '🧐', title: 'Wahr oder Falter?', sub: 'Echt oder erfunden? Schmetterlings-Wissen im Duell', modes: ['pass', 'relay'], def: 'pass' }
+    quiz: { icon: '🧐', title: 'Wahr oder Falter?', sub: 'Echt oder erfunden? Schmetterlings-Wissen im Duell', modes: ['pass', 'relay'], def: 'pass' },
+    kenn: { icon: '🧠', title: 'Wie gut kennst du mich?', sub: 'Fünf Fragen über dich, fünf über deinen Schatz', modes: ['relay', 'pass'], def: 'relay' },
+    wer: { icon: '🙋', title: 'Wer würde eher …?', sub: 'Heimlich tippen und schauen, wie einig ihr euch seid', modes: ['relay', 'pass'], def: 'relay', coop: true }
   };
   const PRIZES = ['10 Minuten Nackenmassage', 'Frühstück ans Bett', 'Lieblingsessen kochen', 'Heute den Abwasch übernehmen', 'Füße massieren', 'Den Film für heute Abend aussuchen', 'Einen kleinen Liebesbrief schreiben', 'Ein Lied vorsingen', 'Ein Bad mit Kerzen vorbereiten', '15 Minuten kuscheln, Handys weg', 'Haare kraulen', 'Morgen Kaffee oder Tee ans Bett', 'Gewinner wählt den Spaziergang', 'Ein Tänzchen in der Küche', 'Eis holen gehen', 'Gewinner bestimmt das Abendprogramm'];
   const NUDGES = ['Jetzt mal 10 Minuten Handys weg: Erzählt euch den schönsten Moment eurer Woche.', 'Handys umdrehen und eine Runde Umarmung – mindestens 20 Sekunden.', 'Kurze Pause vom Bildschirm: Macht euch zusammen einen Tee.', 'Legt die Handys weg und plant euer nächstes Date – nur mit Stift und Zettel.', 'Handys aus der Hand: Wer schafft es, den anderen zuerst zum Lachen zu bringen?'];
@@ -114,6 +116,8 @@
     wuerfel: ['🎲 Würfelwiese', '<ol><li>Wer dran ist, würfelt bis zu dreimal. Würfel antippen, um sie zu behalten.</li><li>Danach eine freie Zeile im Block wählen – die Zahl zeigt, wie viele Punkte sie bringt.</li><li>Oben zählen gleiche Augen (63 Punkte oben bringen 35 Bonus). Unten: Pasch, Full House (3+2), Straßen, Schwarm (5 gleiche) und Chance (Summe).</li><li>Passt nichts, eine Zeile mit 0 streichen. Am Ende gewinnt die höhere Summe.</li></ol>'],
     beete: ['🌸 Blumenbeete', '<ol><li>Zwischen den Steinen liegen 16 Beete. Abwechselnd setzt ihr je <b>ein Zaunstück</b>.</li><li><b>Tippe zwischen zwei benachbarte Steine.</b> Das Zaunstück leuchtet auf – zum Setzen nochmal tippen oder „Zaun setzen“.</li><li>Setzt du das vierte Zaunstück um ein Beet, wächst dort deine Blume und <b>du bist gleich nochmal dran</b>.</li><li>Sind alle Beete eingezäunt, gewinnt, wer mehr Blumen hat.</li></ol><p class="g2-tip">Tipp: Setze nie das dritte Zaunstück um ein Beet – sonst schließt die andere Person es.</p>'],
     quiz: ['🧐 Wahr oder Falter?', '<ol><li>Abwechselnd bekommt ihr eine Behauptung über echte Schmetterlinge.</li><li>Tippt <b>Wahr</b> oder <b>Erfunden</b>. Danach zeigt Papillon, was stimmt – und warum.</li><li>Jede richtige Antwort bringt einen Punkt. Nach 10 Fragen gewinnt, wer mehr Punkte hat.</li></ol>'],
+    kenn: ['🧠 Wie gut kennst du mich?', '<ol><li>Die erste Person tippt bei 5 Fragen an, was auf sie zutrifft.</li><li>Die zweite rät diese 5 Antworten – und beantwortet dann 5 Fragen über sich.</li><li>Zum Schluss rät die erste Person. Wer öfter richtig lag, gewinnt.</li></ol>'],
+    wer: ['🙋 Wer würde eher …?', '<ol><li>Erst tippt eine Person bei 10 Fragen heimlich: ich oder du?</li><li>Dann die andere – und sieht sofort, ob ihr euch einig seid.</li><li>Am Ende steht da, wie oft ihr dasselbe gedacht habt. Verlieren kann niemand.</li></ol>'],
     wanderzug: ['🦋 Wanderzug (Backgammon)', '<ol><li>Rosé zieht gegen den Uhrzeigersinn nach unten rechts, Gold in die Gegenrichtung. Ziel: alle 15 Steine ins eigene Viertel bringen und dann vom Brett nehmen („Heimfliegen“).</li><li>„Würfeln“, dann einen leuchtenden Stein antippen und eines der markierten Ziele wählen. Jeder Würfel ist ein Zug; ein Pasch zählt doppelt.</li><li>Auf Felder mit 2 oder mehr fremden Steinen darf man nicht. Steht dort genau 1 fremder Stein, wird er geschlagen und muss von der Mitte neu einsteigen.</li><li>Die App zeigt nur erlaubte Züge an.</li></ol>']
   };
   function helpShow(kind) {
@@ -139,7 +143,7 @@
     L.openSheet('<h3>' + K.icon + ' ' + esc(K.title) + '</h3><p class="about" style="font-size:17px;margin-bottom:10px">' + esc(K.sub) + '.</p>' + runHtml +
       '<div class="field"><label>Wie spielt ihr?</label><div class="chips" id="g2Mode">' +
       '<button type="button" data-m="relay">📱📱 Zwei Handys</button><button type="button" data-m="pass">📱 An einem Handy</button></div><small class="g2-hint" id="g2ModeHint"></small><button type="button" class="pill-btn small hidden" id="g2Pair">💞 Jetzt verbinden</button></div>' +
-      '<div class="field"><label>Einsatz: Wer verliert, schenkt …</label><div class="chips" id="g2Prize"><button type="button" data-p="" class="on">Ohne Einsatz</button>' + (window.LZRE ? '<button type="button" data-p="' + esc(window.LZRE.AUSFLUG) + '">🧭 Gewinner bestimmt den nächsten Ausflug</button>' : '') + /* 3.55.0 */ shuffle(PRIZES).slice(0, 5).map((p) => '<button type="button" data-p="' + esc(p) + '">' + esc(p) + '</button>').join('') + '<button type="button" data-own>✏️ Eigener</button></div><input id="g2Own" class="hidden" maxlength="60" placeholder="z. B. Pizza ausgeben" autocomplete="off"></div>' +
+      (K.coop ? '' : '<div class="field"><label>Einsatz: Wer verliert, schenkt …</label><div class="chips" id="g2Prize"><button type="button" data-p="" class="on">Ohne Einsatz</button>' + (window.LZRE ? '<button type="button" data-p="' + esc(window.LZRE.AUSFLUG) + '">🧭 Gewinner bestimmt den nächsten Ausflug</button>' : '') + /* 3.55.0 */ shuffle(PRIZES).slice(0, 5).map((p) => '<button type="button" data-p="' + esc(p) + '">' + esc(p) + '</button>').join('') + '<button type="button" data-own>✏️ Eigener</button></div><input id="g2Own" class="hidden" maxlength="60" placeholder="z. B. Pizza ausgeben" autocomplete="off"></div>') +
       '<div class="row" style="margin-top:6px"><button class="pill-btn ghost" data-cancel>Abbrechen</button><button class="pill-btn primary" data-go>Los geht’s</button></div>', (sh) => {
       const go = sh.querySelector('[data-go]'), pair = sh.querySelector('#g2Pair');
       const setMode = (m) => {
@@ -250,7 +254,8 @@
 
   /* ---------- Ende: Sieger, Einsatz, Anstoß ohne Handy ---------- */
   function finish(g) {
-    if (g.kind === 'quiz' && !qzEnd[g.id]) return; // erst nach der letzten Auflösung
+    if (g.kind === 'wer') { if (!g.finished) { g.finished = true; C('g2_done:wer'); L.save(); } return; } // kein Sieger: Das Ergebnis steht schon auf dem Bildschirm
+    if ((g.kind === 'quiz' || g.kind === 'kenn') && !qzEnd[g.id]) return; // erst nach der letzten Auflösung
     C('g2_done:' + g.kind); if (g.finished) return; g.finished = true; L.save();
     setTimeout(() => {
       if (!$('g2Screen')) return;
@@ -292,7 +297,9 @@
     wuerfel: (g) => { g.st = { card: { a: {}, b: {} }, dice: [1, 1, 1, 1, 1], held: [false, false, false, false, false], rolls: 0 }; g.turn = 'a'; },
     beete: (g) => { g.st = { h: Array(20).fill(0), v: Array(20).fill(0), box: Array(16).fill(0) }; g.turn = 'a'; },
     wanderzug: (g) => { g.st = bgStart(); g.turn = Math.random() < 0.5 ? 'a' : 'b'; },
-    quiz: (g) => { g.st = { qs: shuffle(Array.from({ length: QZ().length }, (_, k) => k)).slice(0, QZ_N), i: 0, pts: { a: 0, b: 0 }, last: null }; g.turn = 'a'; }
+    quiz: (g) => { g.st = { qs: shuffle(Array.from({ length: QZ().length }, (_, k) => k)).slice(0, QZ_N), i: 0, pts: { a: 0, b: 0 }, last: null }; g.turn = 'a'; },
+    wer: (g) => { g.st = { qs: kePick('wer'), a: [], b: [], rev: false }; g.turn = 'a'; },
+    kenn: (g) => { g.st = { qs: kePick('kenn'), own: { a: [], b: [] }, gs: { a: [], b: [] }, rev: false }; g.turn = 'a'; }
   };
   const KEYROWS = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', 'YXCVBNM'];
   function raupeSvg(wrong, done, won) {
@@ -660,6 +667,97 @@
     });
   }
 
+  /* ======================= Wer würde eher …? · Wie gut kennst du mich? (3.73.0) =======================
+     Fragen in kennen.js (LZKE.WER / LZKE.KENN, nur hinten ergänzen). Über zwei Handys wandern nur Nummern: st.qs = Fragen, Antworten als 'a'/'b' bzw. 0–3.
+     Jede Person beantwortet ihren ganzen Teil am Stück, damit das Spiel nicht zehnmal hin- und herwandert.
+     wer:  a tippt alle 10 → b tippt alle 10 und sieht sofort, ob ihr euch einig seid → Ende. Kein Sieger, kein Einsatz (K.coop).
+     kenn: a tippt 5 über sich → b rät 5, tippt 5 über sich → a rät 5 → Ende. */
+  const KE_N = 10, KE_H = 5, keArr = (x) => (Array.isArray(x) ? x : []);
+  const keQ = (kind) => (window.LZKE && (kind === 'wer' ? window.LZKE.WER : window.LZKE.KENN)) || [];
+  let keTap = 0; const keOk = () => { const t = Date.now(); if (t - keTap < 350) return false; keTap = t; return true; }; // Doppeltipp darf nicht schon die nächste Frage beantworten
+  function keSeen(kind, qs) { const s = S(); if (!s.keSeen) s.keSeen = {}; const l = keArr(s.keSeen[kind]); const neu = qs.filter((q) => !l.includes(q)); if (neu.length) { s.keSeen[kind] = l.concat(neu); L.save(); } }
+  /* Erst Fragen, die ihr noch nicht hattet; sind zu wenige übrig, geht es von vorn los */
+  function kePick(kind) {
+    const all = Array.from({ length: keQ(kind).length }, (_, k) => k), seen = keArr((S().keSeen || {})[kind]);
+    let frei = shuffle(all.filter((k) => !seen.includes(k)));
+    if (frei.length < KE_N) { frei = frei.concat(shuffle(all.filter((k) => !frei.includes(k)))); if (S().keSeen) S().keSeen[kind] = []; }
+    const qs = frei.slice(0, KE_N); keSeen(kind, qs); return qs;
+  }
+  /* „du meinst dich“, „Ben meint dich“, „Mia meint sich“ – wer (x) auf wen (y) tippt */
+  const keMeint = (g, x, y) => { const ich = (p) => g.mode === 'relay' && p === g.me; return (ich(x) ? 'du meinst ' : esc(nameOf(g, x)) + ' meint ') + '<b>' + (ich(y) ? 'dich' : x === y ? 'sich' : esc(nameOf(g, y))) + '</b>'; };
+  const keWen = (g, y) => (g.mode === 'relay' && y === g.me ? 'dich' : esc(nameOf(g, y))); const gross = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const keWait = (g) => (g.unsent ? waitHtml(g) : '<div class="g2-wait">⏳ ' + esc(you()) + ' ist dran. Du bekommst Bescheid.</div>');
+  const KE_ALT = '<div class="g2-wait">Diese Frage kennt deine App noch nicht – bitte die App einmal schließen und neu öffnen.</div>';
+  const keAgain = (g, el) => { const b = el.querySelector('[data-again]'); if (b) b.onclick = () => { close(); newGame(g.kind, true); }; };
+  function keTurn(g, p) { g.turn = p; commit(g, { toast: KINDS[g.kind].icon + ' ' + you() + ' ist dran' }); if (g.mode === 'pass' && p !== 'done') handover(g, p); }
+
+  function werRender(g, el) {
+    const st = g.st, Q = keQ('wer'), qs = keArr(st.qs), A = keArr(st.a), B = keArr(st.b), frage = (i) => Q[qs[i]] || ['❔', '…'];
+    keSeen('wer', qs);
+    if (g.turn === 'done') {
+      const n = qs.filter((_, i) => A[i] === B[i]).length;
+      el.innerHTML = playersHtml(g, null, null) + '<div class="ke-sum">' + n + ' von ' + qs.length + ' einig</div><p class="ke-sub">' + (n >= 9 ? 'Ihr denkt ja wie eine Person!' : n >= 6 ? 'Ihr kennt euch richtig gut.' : n >= 4 ? 'Genug Stoff für einen lustigen Abend.' : 'Herrlich verschieden – da gibt es viel zu erzählen.') + '</p>' +
+        '<ul class="ke-list">' + qs.map((_, i) => '<li><span>' + frage(i)[0] + '</span><span>Wer würde eher ' + esc(frage(i)[1]) + '?<small>' + (A[i] === B[i] ? '<span class="y">✓ Einig: ' + esc(nameOf(g, A[i])) + '</span>' : gross(keMeint(g, 'a', A[i])) + ', ' + keMeint(g, 'b', B[i])) + '</small></span></li>').join('') + '</ul>' +
+        '<div class="row" style="justify-content:center"><button class="pill-btn primary" data-again>Nochmal spielen</button></div>';
+      keAgain(g, el); return;
+    }
+    if (!myTurn(g)) { el.innerHTML = playersHtml(g, null, g.turn) + keWait(g); return; }
+    const p = g.turn, mine = p === 'a' ? A : B;
+    if (p === 'b' && st.rev && B.length) {
+      const i = B.length - 1, same = A[i] === B[i], last = B.length >= qs.length;
+      el.innerHTML = playersHtml(g, null, p) + '<p class="qz-n">Frage ' + (i + 1) + ' von ' + qs.length + '</p><div class="qz-card' + (same ? ' ok' : '') + '"><div class="qz-res">' + (same ? '💞 Einig!' : '😄 Verschieden!') + '</div><p class="qz-st">Wer würde eher ' + esc(frage(i)[1]) + '?</p>' +
+        '<p class="qz-ans">' + (same ? 'Ihr meint beide <b>' + keWen(g, B[i]) + '</b>.' : gross(keMeint(g, 'a', A[i])) + ', ' + keMeint(g, 'b', B[i]) + '. Erzählt mal!') + '</p></div>' +
+        '<div class="row" style="justify-content:center"><button class="pill-btn primary" data-next>' + (last ? '🏁 Zum Ergebnis' : 'Weiter') + '</button></div>';
+      el.querySelector('[data-next]').onclick = () => { if (!keOk()) return; st.rev = false; if (last) { g.winner = 'draw'; L.spawnHearts(14); keTurn(g, 'done'); } else { L.save(); render(); } };
+      return;
+    }
+    const i = mine.length; if (!Q[qs[i]]) { el.innerHTML = KE_ALT; return; }
+    const wer = (x) => (g.mode === 'relay' && x === g.me ? 'Ich' : nameOf(g, x));
+    el.innerHTML = playersHtml(g, null, p) + '<p class="qz-n">Frage ' + (i + 1) + ' von ' + qs.length + '</p><div class="qz-card"><div class="qz-big" aria-hidden="true">' + frage(i)[0] + '</div><p class="qz-st">Wer würde eher ' + esc(frage(i)[1]) + '?</p></div>' +
+      '<div class="ke-opts ke-two"><button type="button" class="pill-btn" data-a="' + p + '">' + esc(wer(p)) + '</button><button type="button" class="pill-btn" data-a="' + other(p) + '">' + esc(wer(other(p))) + '</button></div>';
+    el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+      if (g.turn !== p || !myTurn(g) || !keOk()) return;
+      mine.push(b.dataset.a); st[p] = mine; L.haptic(10);
+      if (p === 'a') { if (mine.length >= qs.length) return keTurn(g, 'b'); } else st.rev = true;
+      L.save(); render();
+    });
+  }
+
+  function kennRender(g, el) {
+    const st = g.st, Q = keQ('kenn'), qs = keArr(st.qs), own = st.own || {}, gs = st.gs || {}, oth = other;
+    const meins = (p, i) => qs[(p === 'a' ? 0 : KE_H) + i], selbst = (p) => keArr(own[p]), tipp = (p) => keArr(gs[p]);
+    const treffer = (p) => tipp(p).filter((x, i) => x === selbst(oth(p))[i]).length;
+    const antw = (q, k) => esc((q && q[2][k]) || '…');
+    keSeen('kenn', qs);
+    if (g.turn === 'done') {
+      const block = (p) => '<p class="ke-h">' + (g.mode === 'relay' && p === g.me ? 'Du über ' + esc(you()) : esc(nameOf(g, p)) + ' über ' + (g.mode === 'relay' ? 'dich' : esc(nameOf(g, oth(p))))) + ': ' + treffer(p) + ' von ' + KE_H + '</p><ul class="ke-list">' + tipp(p).map((x, i) => { const q = Q[meins(oth(p), i)], r = selbst(oth(p))[i], ok = x === r; return q ? '<li><span>' + q[0] + '</span><span>' + esc(q[1]) + ': <b>' + antw(q, r) + '</b><small>' + (ok ? '<span class="y">✓ gewusst</span>' : '<span class="n">geraten: ' + antw(q, x) + '</span>') + '</small></span></li>' : ''; }).join('') + '</ul>';
+      el.innerHTML = playersHtml(g, treffer, null) + block('a') + block('b') + '<div class="row" style="justify-content:center">' + (g.finished ? '<button class="pill-btn primary" data-again>Nochmal spielen</button>' : '<button class="pill-btn primary" data-end>🏁 Zum Ergebnis</button>') + '</div>';
+      keAgain(g, el); const e = el.querySelector('[data-end]'); if (e) e.onclick = () => { qzEnd[g.id] = 1; finish(g); }; return;
+    }
+    if (!myTurn(g)) { el.innerHTML = playersHtml(g, treffer, g.turn) + keWait(g); return; }
+    const p = g.turn, o = oth(p), mussRaten = p === 'b' || selbst('a').length >= KE_H, T = tipp(p);
+    const knoepfe = (q) => '<div class="ke-opts">' + q[2].map((t, k) => '<button type="button" class="pill-btn" data-a="' + k + '">' + esc(t) + '</button>').join('') + '</div>';
+    const kopf = (n, txt) => playersHtml(g, treffer, p) + '<p class="qz-n">Frage ' + n + ' von ' + KE_H + '</p><div class="qz-card"><p class="ke-tag">' + txt + '</p>';
+    if (mussRaten && st.rev && T.length) {
+      const i = T.length - 1, q = Q[meins(o, i)], r = selbst(o)[i], ok = T[i] === r; if (!q) { el.innerHTML = KE_ALT; return; }
+      el.innerHTML = playersHtml(g, treffer, p) + '<p class="qz-n">Frage ' + (i + 1) + ' von ' + KE_H + '</p><div class="qz-card ' + (ok ? 'ok' : 'no') + '"><div class="qz-res">' + (ok ? '💞 Richtig!' : '😮 Überraschung!') + '</div><p class="qz-st">' + esc(q[1]) + '</p><p class="qz-ans">' + esc(nameOf(g, o)) + ' hat getippt: <b>' + antw(q, r) + '</b>' + (ok ? '' : '<br>Dein Tipp: ' + antw(q, T[i])) + '</p></div><div class="row" style="justify-content:center"><button class="pill-btn primary" data-next>' + (p === 'a' && T.length >= KE_H ? '🏁 Fertig' : 'Weiter') + '</button></div>';
+      el.querySelector('[data-next]').onclick = () => {
+        if (!keOk()) return; st.rev = false;
+        if (p === 'a' && T.length >= KE_H) { const x = treffer('a'), y = treffer('b'); g.winner = x > y ? 'a' : y > x ? 'b' : 'draw'; keTurn(g, 'done'); } else { L.save(); render(); }
+      };
+      return;
+    }
+    const raten = mussRaten && T.length < KE_H, i = raten ? T.length : selbst(p).length, q = Q[meins(raten ? o : p, i)];
+    if (!q) { el.innerHTML = KE_ALT; return; }
+    el.innerHTML = kopf(i + 1, raten ? 'Was hat <b>' + esc(nameOf(g, o)) + '</b> getippt?' : g.mode === 'pass' ? '<b>' + esc(nameOf(g, p)) + '</b>, was trifft auf dich zu?' : 'Was trifft auf <b>dich</b> zu?') + '<div class="qz-big" aria-hidden="true">' + q[0] + '</div><p class="qz-st">' + esc(q[1]) + '</p></div>' + knoepfe(q);
+    el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+      if (g.turn !== p || !myTurn(g) || !keOk()) return; const k = Number(b.dataset.a); L.haptic(10);
+      if (raten) { T.push(k); gs[p] = T; st.gs = gs; st.rev = true; }
+      else { const s = selbst(p); s.push(k); own[p] = s; st.own = own; if (s.length >= KE_H) return keTurn(g, o); }
+      L.save(); render();
+    });
+  }
+
   /* ======================= Königsflug – das Königliche Spiel von Ur (3.69.0) =======================
      Regeln nach Irving Finkel (British Museum): je 7 Falter, 4 Falter-Würfel (offene Flügel = 1 Feld), Weg 1–14, 15 = heim (nur genau).
      Blüten (Rosetten) auf 4, 8 und 14: noch einmal würfeln. 5–12 ist die gemeinsame Mitte – dort wird geschlagen, außer auf der Mittelblüte 8.
@@ -1003,7 +1101,7 @@
   }
 
   /* ---------- Bildschirm ---------- */
-  const RENDER = { koenig: koenigRender, raupe: raupeRender, wiese: wieseRender, wuerfel: wuerfelRender, beete: beeteRender, wanderzug: wanderRender, quiz: quizRender };
+  const RENDER = { koenig: koenigRender, raupe: raupeRender, wiese: wieseRender, wuerfel: wuerfelRender, beete: beeteRender, wanderzug: wanderRender, quiz: quizRender, wer: werRender, kenn: kennRender };
   let curId = null, wantOpen = null;
   function waitHtml(g) { if (g.unsent) return '<div class="g2-wait">📡 Dein Zug wird gesendet …</div>'; /* 3.71.3 */ return Date.now() - (liveSeen[g.id] || 0) < 120000 ? '<div class="g2-wait g2-live"><span class="g2-livedot"></span>' + esc(you()) + ' spielt gerade – du schaust live zu</div>' : '<div class="g2-wait">⏳ ' + esc(you()) + ' ist dran. Du bekommst Bescheid.</div>'; }
   function open(id) {
@@ -1199,8 +1297,9 @@
     const box = $('spieleList'); if (!box || box.querySelector('[data-g2]')) return;
     const heads = Array.from(box.querySelectorAll('.hub-h')); const h = heads.find((x) => /Duell|Gegeneinander/.test(x.textContent)); if (!h) return;
     const next = heads[heads.indexOf(h) + 1] || null;
-    const frag = document.createDocumentFragment(); ['koenig', 'wanderzug', 'quiz', 'wiese', 'raupe', 'wuerfel', 'beete'].forEach((k) => { const t = tileFor(k); t.setAttribute('data-g2', k); frag.appendChild(t); });
+    const frag = document.createDocumentFragment(); ['koenig', 'wanderzug', 'kenn', 'quiz', 'wiese', 'raupe', 'wuerfel', 'beete'].forEach((k) => { const t = tileFor(k); t.setAttribute('data-g2', k); frag.appendChild(t); });
     box.insertBefore(frag, next);
+    const w = tileFor('wer'); w.setAttribute('data-g2', 'wer'); box.insertBefore(w, next ? next.nextSibling : null); /* 3.73.0: erstes Spiel unter „Miteinander“ */
   }
   function hook() {
     const g = G(); if (!g || g.__g2) return; g.__g2 = true;

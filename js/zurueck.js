@@ -25,6 +25,7 @@
     add($('g2Screen'), () => click($('g2Screen').querySelector('[data-x]')));
     document.querySelectorAll('.fang').forEach((el) => add(el, () => click(el.querySelector('.fg-x'))));
     document.querySelectorAll('.cam').forEach((el) => add(el, () => { if (el.classList.contains('scan') && window.LZC && window.LZC.closeScan) window.LZC.closeScan(); else if (window.LZK && window.LZK.close) window.LZK.close(); else el.remove(); }));
+    if (window.KREIS && window.KREIS.offen()) out.push({ el: document.body, close: () => window.KREIS.close(), z: 2147483000 }); /* 3.73.0: Einkreisen & Teilen */
     const m = $('modal'); if (m && m.classList.contains('open')) add(m, () => L.closeSheet());
     const ms = $('matchScreen'); if (ms && !ms.classList.contains('hidden')) add(ms, () => { if (window.LZP && window.LZP.closeMatch) window.LZP.closeMatch(); else ms.classList.add('hidden'); });
     return out.sort((a, b) => b.z - a.z);

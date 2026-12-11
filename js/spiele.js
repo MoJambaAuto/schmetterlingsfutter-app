@@ -459,7 +459,7 @@
     box.appendChild(zw);
     /* Bald und Zuletzt gespielt – eingeklappt am Ende */
     const soon = document.createElement('details'); soon.className = 'hub-soon hub-more';
-    soon.innerHTML = '<summary>Bald</summary><div class="chips">' + ['🙋 Wer würde eher …?', '🧠 Wie gut kennst du mich?', '🎨 Malen & Raten', '🎟️ Wochen-Bingo', '🌸 Euer Schmetterlingsgarten'].map((x) => '<span class="chip soon">' + x + '</span>').join('') + '</div>';
+    soon.innerHTML = '<summary>Bald</summary><div class="chips">' + ['🎨 Malen & Raten', '🎟️ Wochen-Bingo', '🌸 Euer Schmetterlingsgarten'].map((x) => '<span class="chip soon">' + x + '</span>').join('') + '</div>';
     box.appendChild(soon);
     const done = Object.values(games()).filter((g) => g.turn === 'done').sort((a, b) => b.updated - a.updated).slice(0, 5);
     if (done.length) {

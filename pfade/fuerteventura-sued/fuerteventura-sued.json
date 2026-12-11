@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "editionId": "fuerteventura-sued",
-  "editionVersion": "0.2.2-draft",
+  "editionVersion": "0.2.3-draft",
   "title": "Liebespfade · Fuerteventura Süden",
   "status": "draft",
   "language": "de",
@@ -203,7 +203,7 @@
             "tips": [
               "Möglichst früh kommen – dann sind kaum Leute da.",
               "Ab Mittag stark überlaufen und weniger romantisch.",
-              "Tipp vom Team: zum Sonnenaufgang hinfahren.",
+              "Unser Tipp: zum Sonnenaufgang hinfahren.",
               "Am 21.11. fast windstill, gegen 11 Uhr sonnig.",
               "Ein weißer Reiher (vermutlich Seidenreiher) fischte in der Lagune."
             ]
@@ -287,7 +287,7 @@
         {
           "id": "cafe-im-hafen",
           "title": "Kaffee im Hafen",
-          "description": "Im Hafen von Morro Jable gibt es ein kleines Lokal der Fischergenossenschaft mit Terrasse. Das Team hat dort Churros mit Schokolade und einen Barraquito probiert – den typischen kanarischen Kaffee mit Kondensmilch.",
+          "description": "Im Hafen von Morro Jable gibt es ein kleines Lokal der Fischergenossenschaft mit Terrasse. Wir haben dort Churros mit Schokolade und einen Barraquito probiert – den typischen kanarischen Kaffee mit Kondensmilch.",
           "placeId": "hafen-morro-jable",
           "geo": {
             "lat": null,
@@ -329,8 +329,7 @@
             "minutesOnSite": null,
             "costTwoEuro": 11.1,
             "tips": [
-              "Gute Churros und guter Barraquito (Notiz vom Team).",
-              "Lokal NICHT als Partner eingetragen – nur eigener Besuch als Gast.",
+              "Gute Churros und guter Barraquito.",
               "Ein Graureiher saß auf einem Fischerboot im Hafen."
             ]
           },
@@ -445,7 +444,7 @@
           },
           "arrivalRules": {
             "allowManualCheckIn": true,
-            "safetyNote": "Laut Team gibt es im ganzen Ort nur eine öffentliche Toilette, sie kostet 1 € – Kleingeld mitnehmen. Die Bergstraße FV-30 ist kurvig: langsam fahren."
+            "safetyNote": "Wir haben im Ort nur eine öffentliche Toilette gefunden, sie kostete 1 € – Kleingeld mitnehmen. Die Bergstraße FV-30 ist kurvig: langsam fahren."
           },
           "safety": {
             "publicAccessVerified": false,
@@ -488,7 +487,7 @@
             "costTwoEuro": 9.7,
             "tips": [
               "Höchste Romantik-Note der Reise (5 von 5).",
-              "Eigenes Foto eines echten Schmetterlings an einer Hecke (Art noch bestimmen)."
+              "An einer Hecke saß ein kleiner Schmetterling – haltet die Augen offen."
             ]
           },
           "offers": {
@@ -497,7 +496,7 @@
           },
           "reviewStatus": "not_reviewed",
           "story": {
-            "text": "Betancuria war für uns der romantischste Ort der Reise. Weiße Häuser, pinke Bougainvilleen, eine alte Windmühle und mitten im Dorf die Kirche Santa María. Auf einer Mauer über dem Tal steht ein großes Herz aus Metall, und an einer Hecke saß ein kleiner Schmetterling. Wichtig: Im ganzen Ort gibt es nur eine öffentliche Toilette, sie kostet 1 €.",
+            "text": "Betancuria war für uns der romantischste Ort der Reise. Weiße Häuser, pinke Bougainvilleen, eine alte Windmühle und mitten im Dorf die Kirche Santa María. Auf einer Mauer über dem Tal steht ein großes Herz aus Metall, und an einer Hecke saß ein kleiner Schmetterling. Gut zu wissen: Wir haben nur eine öffentliche Toilette gefunden, sie kostete 1 €.",
             "status": "vorschlag_claude",
             "note": "Von Claude aus Fotos und Notizen vorgeschrieben – Mo korrigiert."
           }
@@ -505,7 +504,7 @@
         {
           "id": "cuevas-de-ajuy",
           "title": "Die Höhlen von Ajuy",
-          "description": "Im Fischerdorf Ajuy führt ein Küstenweg vom schwarzen Strand zu großen Höhlen in der Steilküste. Der Weg ist frei zugänglich.",
+          "description": "Im Fischerdorf Ajuy führt ein Küstenweg vom schwarzen Strand zu großen Höhlen in der Steilküste. Der Weg kostet nichts.",
           "placeId": "ajuy",
           "geo": {
             "lat": null,
@@ -515,7 +514,7 @@
           },
           "arrivalRules": {
             "allowManualCheckIn": true,
-            "safetyNote": "Nicht bei hoher Brandung in die Höhlen, nicht an die Klippenkante, feste Schuhe."
+            "safetyNote": "Bei hoher Brandung, Unwetter oder Flut nicht in die Höhlen – die Gemeinde sperrt den Zugang dann manchmal. Absperrungen beachten, Abstand zur Klippenkante, feste Schuhe."
           },
           "safety": {
             "publicAccessVerified": false,
@@ -554,7 +553,7 @@
             "costTwoEuro": 27.7,
             "tips": [
               "Mittagessen im Restaurant am Ort: zu zweit 27,70 € (Kassenbon vom 22.11.).",
-              "Wilde Ziegen in den Felsen am Küstenweg (22.11. gegen 17 Uhr)."
+              "Frei laufende Ziegen in den Felsen am Küstenweg (22.11. gegen 17 Uhr)."
             ]
           },
           "offers": {
@@ -563,7 +562,7 @@
           },
           "reviewStatus": "not_reviewed",
           "story": {
-            "text": "Ajuy ist ein kleines Fischerdorf an einem schwarzen Sandstrand. Nach einer Stärkung im Restaurant am Strand sind wir den Küstenweg zu den Höhlen gegangen: hohe Felswände, eine Holztreppe hinunter in die Grotte und das Meer, das gegen die Steine schlägt. In den Felsen am Weg kletterten wilde Ziegen. Am späten Nachmittag wird das Licht hier golden.",
+            "text": "Ajuy ist ein kleines Fischerdorf an einem schwarzen Sandstrand. Nach einer Stärkung im Restaurant am Strand sind wir den Küstenweg zu den Höhlen gegangen: hohe Felswände, eine Holztreppe hinunter in die Grotte und das Meer, das gegen die Steine schlägt. In den Felsen am Weg kletterten Ziegen. Am späten Nachmittag wird das Licht hier golden.",
             "status": "vorschlag_claude",
             "note": "Von Claude aus Fotos und Notizen vorgeschrieben – Mo korrigiert."
           }
