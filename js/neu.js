@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.74.1', items: ['▶️ Neu unter ⚙️ „Papillon folgen“: der YouTube-Kanal'] },
     { v: '3.74.0', items: ['👀 Neu starten: „Erst mal reinschauen“ – sofort deine erste Botschaft, Namen später', '🔆 Neu unter ⚙️ Aussehen: Hoher Kontrast für bessere Lesbarkeit', '🦋 Neu unter ⚙️: „Euer Jahr“ – eure Zahlen als Rückblick zum Teilen'] },
     { v: '3.73.0', items: ['🙋 Neues Spiel: „Wer würde eher …?“ – seid ihr euch einig?', '🧠 Neues Duell: „Wie gut kennst du mich?“'] },
     { v: '3.71.3', items: ['👑 Königsflug auf zwei Handys: Züge kommen auch bei wackeligem Netz an, Würfe des Schatzes erscheinen zuverlässiger', '🌸 Beide sehen jetzt, warum jemand noch einmal würfelt'] },

@@ -655,6 +655,8 @@
     tg: () => window.open('https://t.me/papillonsfund', '_blank', 'noopener'),
     tiktok: () => window.open('https://www.tiktok.com/@schmetterlingsfutter', '_blank', 'noopener'),
     fb: () => window.open('https://www.facebook.com/profile.php?id=61597109454624', '_blank', 'noopener'),
+    /* 3.74.1: YouTube-Kanal Schmetterlingsfutter (Mo-Ja 07.12.2026) – normaler Link, keine Einbettung */
+    yt: () => window.open('https://www.youtube.com/@schmetterlingsfutter', '_blank', 'noopener'),
     web: () => window.open('https://schmetterlingsfutter.de/', '_blank', 'noopener'),
     /* 3.68.0: Spotify-Künstlerseite Mo The Machine (Mo 02.12.2026: Spotify überall im Multiversum verlinken) – nur Link, kein Spotify-Player */
     musik: () => window.open('https://open.spotify.com/artist/18TROzXEy2jdsyHmMEInzo', '_blank', 'noopener'),
