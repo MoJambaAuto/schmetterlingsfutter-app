@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ek1WrvznDqulu5BzQlvhGkLnkaYpJvNW4fAXCCU39fc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://schmetterlingsfutter-relay.mojamba-automation.workers.dev http://localhost:8787 data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZqYrduWxzqa5w2tSk/7FgopS2Okr24Sm8rxWv3zbNMQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://schmetterlingsfutter-relay.mojamba-automation.workers.dev http://localhost:8787 data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -31,6 +31,13 @@
   var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   var RELAY = local ? 'http://localhost:8787' : 'https://schmetterlingsfutter-relay.mojamba-automation.workers.dev';
   var STORE = 'luzifer.v2';
+  /* Prüfung 17.12.2026: Nur der echte Umzug kommt von der alten Adresse. Jeder andere Link fragt erst nach,
+     sonst könnte ein fremder Link eine Partner-Verbindung unterschieben. Eingespielt werden nur Schlüssel dieser App. */
+  var OLD = 'https://mojambaauto.github.io/';
+  var vomAlten = (document.referrer || '').indexOf(local ? 'http://localhost:' : OLD) === 0; /* Test am PC: alte Adresse = localhost, neue = 127.0.0.1 */
+  var ERLAUBT = /^(luzifer\.v2|sf_tagesfutter[\w.-]*|kreis\.(an|pos))$/;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function schatz(data) { try { var s = JSON.parse(data.ls[STORE] || 'null'); return s && s.partner && s.partner.pair ? String(s.partner.name || 'deinem Schatz').slice(0, 40) : ''; } catch (e) { return ''; } }
   var m = document.getElementById('m');
   var parts = location.hash.slice(1).split('.');
   var id = parts[0] || '', keyS = parts[1] || '', rest = '';
@@ -60,7 +67,7 @@
     var ls = data.ls;
     /* Mitteilungen hängen an der Adresse: hier neu einschalten lassen (die Karte „Mitteilungen einschalten“ erscheint dann von selbst). */
     if (ls[STORE]) { try { var s = JSON.parse(ls[STORE]); if (s.push || s.pushEp) { s.push = false; delete s.pushEp; s.pushSnooze = 0; } s.umzugAt = Date.now(); ls[STORE] = JSON.stringify(s); } catch (e) {} }
-    Object.keys(ls).forEach(function (k) { localStorage.setItem(k, ls[k]); });
+    Object.keys(ls).forEach(function (k) { if (ERLAUBT.test(k) && typeof ls[k] === 'string') localStorage.setItem(k, ls[k]); });
   }
   async function done() { try { await fetch(RELAY + '/umzug/done?id=' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {} }
   function hasOwn() { try { var s = JSON.parse(localStorage.getItem(STORE) || 'null'); return !!(s && s.onboarded); } catch (e) { return false; } }
@@ -71,6 +78,17 @@
     try { data = await load(); }
     catch (e) { show('Das hat nicht geklappt', 'Bitte prüfe die Internet-Verbindung.', [['Nochmal versuchen', run], ['Zur App', function () { location.replace(app); }, 1]]); return; }
     if (!data) { show('Umzug schon erledigt', 'Deine Daten sind bereits hier – oder der Umzug ist abgelaufen. Öffne die alte Adresse noch einmal, dann startet er neu.', [['Zur App', function () { location.replace(app); }]]); return; }
+    if (!vomAlten) {
+      var n = schatz(data);
+      show('Daten übernehmen?', 'Dieser Link spielt App-Daten auf dieses Gerät' + (n ? ', samt Verbindung zu <b>' + esc(n) + '</b>' : '') + '. Übernimm sie nur, wenn du den Umzug gerade selbst auf der alten Adresse gestartet hast.', [
+        ['Übernehmen', function () { annehmen(data); }],
+        ['Nicht übernehmen', function () { done().then(function () { location.replace(app); }); }, 1]
+      ]);
+      return;
+    }
+    annehmen(data);
+  }
+  function annehmen(data) {
     if (hasOwn()) {
       show('Hier gibt es schon Daten', 'Auf diesem Gerät wurde die neue Adresse schon benutzt. Welche Daten sollen bleiben?', [
         ['Die mitgebrachten', function () { write(data); finish(); }],
