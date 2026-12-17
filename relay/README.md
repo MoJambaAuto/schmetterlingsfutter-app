@@ -30,6 +30,9 @@ Er verbindet die Apps zweier Partner. Er sieht **keine Inhalte**:
 ## Sicherheit (ab 3.48.0)
 
 - **Beitritt nur mit Nachweis:** Neue Apps schicken beim Anlegen `jt` (aus dem geheimen Teil des Codes per HKDF abgeleitet, Zweck „join“). `/pair/join` verlangt denselben Wert; ohne → `426 update`, falsch → `404 unknown`. Alte Paare ohne `jt` gelten weiter.
+- **Neue Kopplungen nur zwischen Apps, die „Ist das dein Schatz?“ fragen (17.12.2026, Fachprüfung B9 und Zweitprüfung Runde 2):** Apps ab 3.75.0 schicken bei `/pair/new` und `/pair/join` `ck: 1`. Beitritt ohne `ck: 1` → `426` mit Hinweis zum Aktualisieren. Eine Einladung aus einer App mit Bestätigung merkt sich der Dienst ohne Datenbank-Umbau als `jt = 'c' + Nachweis`. Noch nicht angenommene Einladungen ohne diese Markierung (angelegt von einer älteren App, die beim ersten Hallo sofort Daten schickt) nimmt der Dienst nicht mehr an: `426 inviter`, erst nach gültigem Nachweis (sonst `404`). Die einladende App bekommt beim Abholen `old: true` und holt ab 3.75.0 von selbst einen neuen Code. Bestehende Paare bleiben unberührt, auch erneutes Beitreten mit demselben Gerät.
+- **Trennen wiederholbar (17.12.2026):** `/pair/leave` für ein Paar, das es nicht mehr gibt, antwortet `200 {ok, gone}`; `401` nur noch, wenn das Paar besteht und der Zugang falsch ist. So zählt die App nur eine Bestätigung als gelöscht. Nebenwirkung: Ohne Zugang lässt sich erfragen, ob eine Paar-Kennung existiert (ohne Mengenbremse); die Kennung allein nützt ohne Token bzw. Nachweis nichts, und `/pair/join` verrät dasselbe schon heute (mit Bremse).
+- **Live-Reihenfolge für dieses Update:** erst Dienst, gleich danach App (beide Repos). Umgekehrt würden Apps mit Bestätigung kurz noch auf Einladungen alter Apps treffen, die sofort Daten schicken. In den Minuten dazwischen klappen nur neue Kopplungen nicht.
 - **Bremsen je Absender** (gekürzte Prüfsumme aus Tag + IP, Tabelle `buehne_rate`): Paar anlegen 20/Tag (insgesamt 3.000), Beitritt 30/Tag, Umzug 10/Tag (insgesamt 500, höchstens 150 MB warten gleichzeitig), Zähler 20 Sendungen bzw. 1.500 Zeilen/Tag (insgesamt 30.000 Zeilen). Grund: Cloudflare D1 kostenlos = 500 MB je Datenbank und 100.000 geschriebene Zeilen/Tag; wird das überschritten, steht der ganze Dienst bis 0 Uhr UTC.
 - **Mengenbremsen für verbundene Geräte (17.12.2026, Fachprüfung B2):** Nachrichten 3.000 je Absender und Tag, 15.000 insgesamt; Ablage je Paar höchstens 200 Nachrichten und 3 Mio. Zeichen (älteste fallen raus); Abgleich 400 je Absender und Tag, höchstens 40 Deck-Familien je Gerät; Mitteilungs-Abo 60 neue Adressen je Absender und Tag (gleiche Adresse wird nicht neu geschrieben); je Gerät eine Minutenbremse im Speicher (Senden 120, Abgleich 30, Abo 10, Lesen 300). Trennen wird nie gebremst. Abgelehnt = 429 (`limit`, `later`, `decks`, `slow`). Grenze bleibt: Die 100.000 Anfragen am Tag zählt Cloudflare fürs ganze Konto, auch abgelehnte. Test: `node relay/test/bremsen.test.mjs` (Startbefehl mit herabgesetzten Grenzen steht in der Datei).
 - Aufräumen alter Tages-Decks repariert (17.12.2026): `LIKE` brauchte `ESCAPE '\'`, vorher blieben alte Tages-Decks liegen.
@@ -69,15 +72,15 @@ Die App nutzt automatisch `http://localhost:8787`, wenn sie selbst von `localhos
 
 | Pfad | Zweck |
 |---|---|
-| `/pair/new` `{dev}` | Paar anlegen → `{pair, token}` |
-| `/pair/join` `{pair, dev, jt, ck}` | Zweites Gerät → `{token}`; ohne `ck: 1` (App fragt erst „Ist das dein Schatz?“, ab 3.75.0) → `426` mit Hinweis zum Aktualisieren |
+| `/pair/new` `{dev, jt, ck}` | Paar anlegen → `{pair, token}`; `ck` nur zusammen mit `jt` und nur als `1` (sonst `400`) |
+| `/pair/join` `{pair, dev, jt, ck}` | Zweites Gerät → `{token}`; ohne `ck: 1` (App fragt erst „Ist das dein Schatz?“, ab 3.75.0) → `426` mit Hinweis zum Aktualisieren; Einladung aus einer älteren App → `426 inviter` |
 | `/status` | `{joined, inbox, decks}` |
 | `/match/put` `{deck, hashes[]}` | eigene Hashes ablegen (ersetzt) |
 | `/match/get` `{deck}` | `{mine, partner, matches[]}` – nur Schnittmenge |
 | `/match/clear` `{deck}` | eigene Antworten löschen |
 | `/msg/send` `{body}` | verschlüsselte Nachricht an den Partner |
-| `/msg/pull` / `/msg/ack {ids[]}` | abholen / als gelesen löschen |
-| `/pair/leave` | Paar samt Daten löschen |
+| `/msg/pull` / `/msg/ack {ids[]}` | abholen (offene Einladung einer älteren App: `old: true`) / als gelesen löschen |
+| `/pair/leave` | Paar samt Daten löschen; Paar schon weg → `200 {ok, gone}` |
 
 Alle Aufrufe außer `/pair/*` brauchen `pair`, `dev`, `token`.
 

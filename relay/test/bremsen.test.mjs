@@ -18,7 +18,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if 
 
 async function newPair() {
   const jt = rnd(16), a = { dev: rnd(), ip: newIp() }, b = { dev: rnd(), ip: newIp() };
-  let [s, r] = await post('/pair/new', { dev: a.dev, jt }, a.ip); if (s !== 200) throw new Error('pair/new ' + s + ' ' + JSON.stringify(r));
+  let [s, r] = await post('/pair/new', { dev: a.dev, jt, ck: 1 }, a.ip); if (s !== 200) throw new Error('pair/new ' + s + ' ' + JSON.stringify(r));
   a.pair = b.pair = r.pair; a.token = r.token;
   [s, r] = await post('/pair/join', { pair: a.pair, dev: b.dev, jt, ck: 1 }, b.ip); if (s !== 200) throw new Error('pair/join ' + s);
   b.token = r.token;

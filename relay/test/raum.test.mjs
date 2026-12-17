@@ -9,7 +9,7 @@ const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.fl
 
 async function paar() {
   const jt = rnd(); const da = rnd(), db = rnd();
-  let [, r] = await post('/pair/new', { dev: da, jt }); const pair = r.pair, ta = r.token;
+  let [, r] = await post('/pair/new', { dev: da, jt, ck: 1 }); const pair = r.pair, ta = r.token;
   [, r] = await post('/pair/join', { pair, dev: db, jt, ck: 1 }); return { pair, a: { dev: da, token: ta }, b: { dev: db, token: r.token } };
 }
 function client(pair, who, creds) {

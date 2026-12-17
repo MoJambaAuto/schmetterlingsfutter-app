@@ -51,8 +51,9 @@ try {
 
   console.log('1 Paar bilden');
   const A = { dev: hex(16) }, B = { dev: hex(16) };
-  const n = await post('/pair/new', { dev: A.dev }); A.pair = n.data.pair; A.token = n.data.token;
-  const j = await post('/pair/join', { pair: A.pair, dev: B.dev, ck: 1 }); B.pair = A.pair; B.token = j.data.token;
+  const jt = hex(16); /* Nachbesserung 2: neue Kopplung nur zu gekennzeichneten Einladungen (ck: 1 mit Nachweis) */
+  const n = await post('/pair/new', { dev: A.dev, jt, ck: 1 }); A.pair = n.data.pair; A.token = n.data.token;
+  const j = await post('/pair/join', { pair: A.pair, dev: B.dev, jt, ck: 1 }); B.pair = A.pair; B.token = j.data.token;
   ok(n.status === 200 && j.status === 200 && !!A.token && !!B.token, 'zwei Geräte sind ein Paar');
   const as = (X, extra) => Object.assign({ pair: X.pair, dev: X.dev, token: X.token }, extra || {});
 

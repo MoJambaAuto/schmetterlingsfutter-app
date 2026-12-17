@@ -100,6 +100,12 @@ const isTok = (s) => typeof s === 'string' && /^[a-f0-9]{32,64}$/.test(s);
 const isPair = (s) => typeof s === 'string' && /^[A-Z2-9]{6}$/.test(s);
 const isDeck = (s) => typeof s === 'string' && /^[a-z0-9_-]{1,32}$/.test(s);
 const isJt = (s) => typeof s === 'string' && /^[a-f0-9]{32}$/.test(s);
+/* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Einladungen aus einer App, die vor dem Teilen fragt („Ist das dein Schatz?“),
+   tragen beim Dienst ein Kennzeichen vor dem Beitritts-Nachweis (pairs.jt = 'c' + Nachweis). Ohne neue Spalte, also ohne Datenbank-Umbau. */
+const JT_CK = 'c';
+/* An der Länge erkennen: Ein Nachweis allein hat 32 Hex-Zeichen und beginnt bei jeder 16. Einladung selbst mit „c“ */
+const jtMarked = (v) => typeof v === 'string' && v.length === 33 && v[0] === JT_CK && isJt(v.slice(1));
+const jtOf = (v) => (jtMarked(v) ? v.slice(1) : v);
 /* Vergleich ohne Zeitverrat (Laufzeit hängt nicht davon ab, ab welcher Stelle die Zeichenfolgen abweichen) */
 function sameStr(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -426,12 +432,13 @@ async function handle(req, env, ctx) {
   if (url.pathname === '/pair/new') {
     if (!isDev(body.dev)) return err('dev', 400, req, env);
     if (body.jt !== undefined && !isJt(body.jt)) return err('input', 400, req, env);
+    if (body.ck !== undefined && (body.ck !== 1 || !isJt(body.jt))) return err('input', 400, req, env); /* ck: 1 nur mit Nachweis */
     if (!(await rateTotal(env, t, 'pairnew', PAIR_NEW_DAY))) return err('later', 429, req, env);
     if (!(await rate(env, req, t, 'pairnew', PAIR_NEW_IP_DAY))) return err('limit', 429, req, env);
     for (let i = 0; i < 5; i++) {
       const id = randomCode(6), tok = randomHex(16);
       try {
-        await env.DB.prepare('INSERT INTO pairs (id, created, a_dev, a_tok, last_seen, jt) VALUES (?, ?, ?, ?, ?, ?)').bind(id, t, body.dev, tok, t, body.jt || null).run();
+        await env.DB.prepare('INSERT INTO pairs (id, created, a_dev, a_tok, last_seen, jt) VALUES (?, ?, ?, ?, ?, ?)').bind(id, t, body.dev, tok, t, body.jt ? (body.ck === 1 ? JT_CK + body.jt : body.jt) : null).run();
         return json({ pair: id, token: tok }, 200, req, env);
       } catch (e) { /* ID-Kollision: nochmal */ }
     }
@@ -448,9 +455,14 @@ async function handle(req, env, ctx) {
     const p = await env.DB.prepare('SELECT * FROM pairs WHERE id = ?').bind(body.pair).first();
     if (!p) return err('unknown', 404, req, env);
     /* Neue Paare (ab 3.48.0) verlangen den Beitritts-Nachweis aus dem geheimen Teil des Codes – die Paar-ID allein reicht nicht */
-    if (p.jt && !(isJt(body.jt) && sameStr(body.jt, p.jt))) return err(isJt(body.jt) ? 'unknown' : 'update', isJt(body.jt) ? 404 : 426, req, env);
+    const want = jtOf(p.jt);
+    if (want && !(isJt(body.jt) && sameStr(body.jt, want))) return err(isJt(body.jt) ? 'unknown' : 'update', isJt(body.jt) ? 404 : 426, req, env);
     if (p.a_dev === body.dev) return err('same device', 409, req, env);
     if (p.b_dev && p.b_dev !== body.dev) return err('full', 409, req, env);
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Eine Einladung aus einer älteren App schickt Jahrestage, Geburtstag und
+       Vorlieben, sobald jemand beitritt – ohne „Ist das dein Schatz?“. Neue Kopplungen deshalb nur zu gekennzeichneten Einladungen.
+       Erst nach dem Nachweis geprüft (verrät nur dem, der den Code hat, etwas). Bestehende Paare (b_dev gesetzt) sind nicht betroffen. */
+    if (!p.b_dev && !jtMarked(p.jt)) return err('inviter', 426, req, env);
     const tok = randomHex(16);
     await env.DB.prepare('UPDATE pairs SET b_dev = ?, b_tok = ?, last_seen = ? WHERE id = ? AND (b_dev IS NULL OR b_dev = ?)').bind(body.dev, tok, t, body.pair, body.dev).run();
     return json({ token: tok }, 200, req, env);
@@ -495,6 +507,12 @@ async function handle(req, env, ctx) {
     return json({ ok: true }, 200, req, env);
   }
 
+  /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Trennen ist eindeutig. Gibt es das Paar nicht (mehr), ist es gelöscht – 200 mit gone.
+     401 heißt beim Trennen nur noch: Paar besteht, Zugang passt nicht. Vorher war beides 401, die App musste raten. */
+  if (url.pathname === '/pair/leave' && isPair(body.pair)) {
+    const ex = await env.DB.prepare('SELECT id FROM pairs WHERE id = ?').bind(body.pair).first();
+    if (!ex) return json({ ok: true, gone: true }, 200, req, env);
+  }
   const a = await auth(env, body);
   if (!a) return err('auth', 401, req, env);
   if (url.pathname !== '/pair/leave') { /* Trennen nie bremsen */
@@ -588,7 +606,10 @@ async function handle(req, env, ctx) {
   /* ---- Nachrichten abholen (werden erst mit /msg/ack gelöscht) ---- */
   if (url.pathname === '/msg/pull') {
     const rows = await env.DB.prepare('SELECT id, body, created FROM messages WHERE pair_id = ? AND to_dev = ? ORDER BY id ASC LIMIT 50').bind(a.pair.id, a.dev).all();
-    return json({ joined: !!a.other, messages: rows.results || [] }, 200, req, env);
+    /* Nachbesserung 2: Offene Einladung ohne Kennzeichen (angelegt von einer älteren App) kann niemand mehr annehmen – old: true,
+       damit die aktualisierte App von selbst einen neuen Code holt. Ältere Apps ignorieren das Feld. */
+    const old = a.role === 'a' && !a.other && !jtMarked(a.pair.jt);
+    return json(old ? { joined: false, old: true, messages: rows.results || [] } : { joined: !!a.other, messages: rows.results || [] }, 200, req, env);
   }
   if (url.pathname === '/msg/ack') {
     if (!Array.isArray(body.ids) || body.ids.length > 100 || !body.ids.every((i) => Number.isInteger(i))) return err('input', 400, req, env);
