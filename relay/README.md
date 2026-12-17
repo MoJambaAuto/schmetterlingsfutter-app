@@ -70,7 +70,7 @@ Die App nutzt automatisch `http://localhost:8787`, wenn sie selbst von `localhos
 | Pfad | Zweck |
 |---|---|
 | `/pair/new` `{dev}` | Paar anlegen → `{pair, token}` |
-| `/pair/join` `{pair, dev}` | Zweites Gerät → `{token}` |
+| `/pair/join` `{pair, dev, jt, ck}` | Zweites Gerät → `{token}`; ohne `ck: 1` (App fragt erst „Ist das dein Schatz?“, ab 3.75.0) → `426` mit Hinweis zum Aktualisieren |
 | `/status` | `{joined, inbox, decks}` |
 | `/match/put` `{deck, hashes[]}` | eigene Hashes ablegen (ersetzt) |
 | `/match/get` `{deck}` | `{mine, partner, matches[]}` – nur Schnittmenge |

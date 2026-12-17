@@ -1,7 +1,7 @@
 // Sicherheitstest (3.48.0) gegen den lokalen Dienst: node relay/test/sicherheit.test.mjs [http://localhost:8787]
 // Vorher: npx wrangler d1 migrations apply schmetterlingsfutter --local --config relay/wrangler.jsonc
 //         npx wrangler dev --config relay/wrangler.jsonc --port 8787 --ip 127.0.0.1 --var DEV:1
-// Prüft: Beitritt nur mit Nachweis, alte Paare weiter gültig, Bremsen bei Paar-Anlage, Beitritt und Umzug,
+// Prüft: Beitritt nur mit Nachweis und nur mit einer App, die erst fragt (3.75.0), alte Paare weiter gültig, Bremsen bei Paar-Anlage, Beitritt und Umzug,
 // keine internen Fehlertexte, CORS nur für erlaubte Adressen.
 const BASE = process.argv[2] || 'http://localhost:8787';
 const rnd = (n = 16) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => x.toString(16).padStart(2, '0')).join('');
@@ -17,11 +17,15 @@ const jt = rnd(16);
 let [s, r] = await post('/pair/new', { dev: rnd(), jt });
 ok(s === 200 && r.pair, 'Paar mit Nachweis angelegt');
 const pair = r.pair;
-[s, r] = await post('/pair/join', { pair, dev: rnd() });
+[s, r] = await post('/pair/join', { pair, dev: rnd(), ck: 1 });
 ok(s === 426 && r.error === 'update', 'Beitritt ohne Nachweis abgelehnt (alte App → Hinweis aktualisieren)');
-[s, r] = await post('/pair/join', { pair, dev: rnd(), jt: rnd(16) });
+[s, r] = await post('/pair/join', { pair, dev: rnd(), jt: rnd(16), ck: 1 });
 ok(s === 404 && r.error === 'unknown', 'Beitritt mit falschem Nachweis abgelehnt (verrät nicht, dass es das Paar gibt)');
 [s, r] = await post('/pair/join', { pair, dev: rnd(), jt });
+ok(s === 426 && /aktualisiere zuerst deine App/.test(r.error), 'Beitritt mit älterer App (ohne „Ist das dein Schatz?“) abgelehnt, Hinweis zum Aktualisieren');
+[s, r] = await post('/pair/join', { pair: 'ZZZZZZ', dev: rnd(), jt });
+ok(s === 426 && /aktualisiere zuerst deine App/.test(r.error), '… ohne zu verraten, ob es das Paar gibt');
+[s, r] = await post('/pair/join', { pair, dev: rnd(), jt, ck: 1 });
 ok(s === 200 && r.token, 'Beitritt mit richtigem Nachweis klappt');
 [s, r] = await post('/pair/new', { dev: rnd(), jt: 'kaputt' });
 ok(s === 400, 'kaputter Nachweis beim Anlegen abgelehnt');
@@ -29,7 +33,7 @@ ok(s === 400, 'kaputter Nachweis beim Anlegen abgelehnt');
 // 2) Altes Paar (ohne Nachweis) bleibt nutzbar
 [s, r] = await post('/pair/new', { dev: rnd() });
 ok(s === 200, 'altes Paar ohne Nachweis anlegbar');
-[s, r] = await post('/pair/join', { pair: r.pair, dev: rnd() });
+[s, r] = await post('/pair/join', { pair: r.pair, dev: rnd(), ck: 1 });
 ok(s === 200 && r.token, 'Beitritt zu altem Paar ohne Nachweis klappt weiter');
 
 // 3) Bremsen je Absender
@@ -37,7 +41,7 @@ const me = ip();
 let last = 0; for (let i = 0; i < 21; i++) { [last] = await post('/pair/new', { dev: rnd() }, me); }
 ok(last === 429, 'Paar-Anlage: 21. Versuch am Tag von derselben Adresse gebremst');
 const me2 = ip();
-for (let i = 0; i < 31; i++) { [last] = await post('/pair/join', { pair: 'ZZZZZZ', dev: rnd() }, me2); }
+for (let i = 0; i < 31; i++) { [last] = await post('/pair/join', { pair: 'ZZZZZZ', dev: rnd(), ck: 1 }, me2); }
 ok(last === 429, 'Beitritt: 31. Versuch am Tag von derselben Adresse gebremst (Raten unmöglich)');
 
 // 4) Umzug: Bremse je Absender

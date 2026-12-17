@@ -127,6 +127,7 @@ function tooFast(kind, key, t, env) {
   if (!e || e.w !== w) { if (perMin.size > 20000) perMin.clear(); perMin.set(k, { w, n: 1 }); return false; }
   return ++e.n > lim(env, 'PER_MIN_' + kind, PER_MIN[kind]);
 }
+const UPDATE_FIRST = 'Bitte aktualisiere zuerst deine App: einmal ganz schließen und neu öffnen. Dann klappt das Verbinden.';
 /* Nur für lokale Tests (`wrangler dev --var DEV:1 --var LIM_MSG_IP_DAY:3`): Grenzen herabsetzen. Live gelten immer die Werte oben. */
 function lim(env, name, def) { const v = env && env.DEV === '1' ? Number(env['LIM_' + name]) : NaN; return Number.isFinite(v) && v > 0 ? v : def; }
 /* Tages- und Wochen-Decks (bock_20261109, vorlieben_90002950) zählen als eine Deck-Familie */
@@ -440,6 +441,10 @@ async function handle(req, env, ctx) {
   if (url.pathname === '/pair/join') {
     if (!isPair(body.pair) || !isDev(body.dev)) return err('input', 400, req, env);
     if (!(await rate(env, req, t, 'pairjoin', PAIR_JOIN_IP_DAY))) return err('limit', 429, req, env);
+    /* 3.75.0 (B9, Zweitprüfung 17.12.2026): Ältere Apps schicken beim Beitreten sofort Jahrestage, Geburtstag und Vorlieben – ohne
+       „Ist das dein Schatz?“. Neue Kopplungen deshalb nur mit einer App, die erst fragt (ck: 1). Bestehende Paare sind nicht betroffen.
+       Der Text steht so im Fehler, weil ältere Apps unbekannte Fehler wörtlich anzeigen. */
+    if (body.ck !== 1) return err(UPDATE_FIRST, 426, req, env);
     const p = await env.DB.prepare('SELECT * FROM pairs WHERE id = ?').bind(body.pair).first();
     if (!p) return err('unknown', 404, req, env);
     /* Neue Paare (ab 3.48.0) verlangen den Beitritts-Nachweis aus dem geheimen Teil des Codes – die Paar-ID allein reicht nicht */
