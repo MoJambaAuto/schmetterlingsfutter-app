@@ -3,7 +3,7 @@
 Kleiner Dienst auf Cloudflare Workers + D1 (kostenloser Tarif reicht: 100 000 Anfragen/Tag).
 Er verbindet die Apps zweier Partner. Er sieht **keine Inhalte**:
 
-- Match-Spiele („Gleichklang“): Jede App schickt nur HMAC-Hashes ihrer Ja-Antworten. Den Schlüssel kennen nur die beiden Apps (er steckt im Paar-Code, den der Dienst nie erhält). Der Dienst gibt nur die Hashes zurück, die **beide** geschickt haben. Was nur einer angekreuzt hat, bleibt geheim – auch vor dem Partner.
+- Match-Spiele („Gleichklang“): Jede App schickt nur HMAC-Hashes ihrer Ja-Antworten. Den Schlüssel kennen nur die beiden Apps (er steckt im Paar-Code, den der Dienst nie erhält). Der Dienst gibt nur die Hashes zurück, die **beide** geschickt haben. Was nur einer angekreuzt hat, zeigt er nicht. (Wer überall Ja ankreuzt, erfährt dadurch allerdings jedes Ja des anderen – so steht es seit 3.75.0 auch in der App.)
 - Nachrichten (Botschaften, Gutscheine, Einladungen): Ende-zu-Ende verschlüsselt (AES-GCM), der Dienst lagert sie nur zwischen, bis die Partner-App sie abgeholt hat (spätestens 30 Tage).
 - Paare ohne zweites Gerät werden nach 48 Stunden gelöscht, unbenutzte Paare nach 180 Tagen. „Verbindung trennen“ in der App löscht sofort alles.
 
@@ -31,6 +31,8 @@ Er verbindet die Apps zweier Partner. Er sieht **keine Inhalte**:
 
 - **Beitritt nur mit Nachweis:** Neue Apps schicken beim Anlegen `jt` (aus dem geheimen Teil des Codes per HKDF abgeleitet, Zweck „join“). `/pair/join` verlangt denselben Wert; ohne → `426 update`, falsch → `404 unknown`. Alte Paare ohne `jt` gelten weiter.
 - **Bremsen je Absender** (gekürzte Prüfsumme aus Tag + IP, Tabelle `buehne_rate`): Paar anlegen 20/Tag (insgesamt 3.000), Beitritt 30/Tag, Umzug 10/Tag (insgesamt 500, höchstens 150 MB warten gleichzeitig), Zähler 20 Sendungen bzw. 1.500 Zeilen/Tag (insgesamt 30.000 Zeilen). Grund: Cloudflare D1 kostenlos = 500 MB je Datenbank und 100.000 geschriebene Zeilen/Tag; wird das überschritten, steht der ganze Dienst bis 0 Uhr UTC.
+- **Mengenbremsen für verbundene Geräte (17.12.2026, Fachprüfung B2):** Nachrichten 3.000 je Absender und Tag, 15.000 insgesamt; Ablage je Paar höchstens 200 Nachrichten und 3 Mio. Zeichen (älteste fallen raus); Abgleich 400 je Absender und Tag, höchstens 40 Deck-Familien je Gerät; Mitteilungs-Abo 60 neue Adressen je Absender und Tag (gleiche Adresse wird nicht neu geschrieben); je Gerät eine Minutenbremse im Speicher (Senden 120, Abgleich 30, Abo 10, Lesen 300). Trennen wird nie gebremst. Abgelehnt = 429 (`limit`, `later`, `decks`, `slow`). Grenze bleibt: Die 100.000 Anfragen am Tag zählt Cloudflare fürs ganze Konto, auch abgelehnte. Test: `node relay/test/bremsen.test.mjs` (Startbefehl mit herabgesetzten Grenzen steht in der Datei).
+- Aufräumen alter Tages-Decks repariert (17.12.2026): `LIKE` brauchte `ESCAPE '\'`, vorher blieben alte Tages-Decks liegen.
 - `last_seen` wird höchstens stündlich geschrieben (spart Schreibkontingent).
 - Fehlerantworten ohne interne Details (stehen nur im Cloudflare-Protokoll).
 - CORS nur für die echten App-Adressen; lokal `wrangler dev --var DEV:1`.

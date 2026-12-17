@@ -109,6 +109,30 @@ function sameStr(a, b) {
 const PAIR_NEW_IP_DAY = 20, PAIR_NEW_DAY = 3000, PAIR_JOIN_IP_DAY = 30;
 const now = () => Date.now();
 
+/* ---- Mengenbremsen für verbundene Geräte (17.12.2026, Fachprüfung B2) ----
+   Das Gratis-Konto teilt sich 100.000 Anfragen und 100.000 geschriebene D1-Zeilen am Tag (und 500 MB je Datenbank) mit allem anderen.
+   Ein einzelnes Skript mit gültigem Paar konnte bisher unbegrenzt Nachrichten und Decks ablegen. Jetzt:
+   - Nachrichten: je Absender (Prüfsumme aus Tag + IP, wie bei der Paar-Anlage) MSG_IP_DAY am Tag, alle zusammen MSG_DAY.
+   - Ablage je Paar: höchstens MAX_MSGS_PER_PAIR Nachrichten und MAX_PAIR_CHARS Zeichen; die ältesten fallen zuerst raus (wie bisher bei der Anzahl).
+   - Abgleich: je Absender MATCH_IP_DAY am Tag, je Gerät höchstens MAX_DECKS verschiedene Decks.
+   - Mitteilungs-Abo: je Absender PUSH_IP_DAY am Tag; dieselbe Adresse wird nicht neu geschrieben.
+   - Je Gerät und Art eine Minutenbremse im Speicher (nur dieser Server-Prozess, kostet nichts) gegen hängende Apps und Schleifen.
+   Gezählt wird nur, was durchgelassen wird; abgelehnte Anfragen schreiben nichts. Gegen sehr viele Anfragen von sehr vielen Absendern
+   hilft das nicht: Die 100.000 Anfragen am Tag zählt Cloudflare vor dem Dienst. */
+const MSG_IP_DAY = 3000, MSG_DAY = 15000, MAX_PAIR_CHARS = 3 * 1024 * 1024, MATCH_IP_DAY = 400, MAX_DECKS = 40, PUSH_IP_DAY = 60;
+const PER_MIN = { send: 120, match: 30, push: 10, read: 300 };
+const perMin = new Map();
+function tooFast(kind, key, t, env) {
+  const w = Math.floor(t / 60000), k = kind + '|' + key, e = perMin.get(k);
+  if (!e || e.w !== w) { if (perMin.size > 20000) perMin.clear(); perMin.set(k, { w, n: 1 }); return false; }
+  return ++e.n > lim(env, 'PER_MIN_' + kind, PER_MIN[kind]);
+}
+/* Nur für lokale Tests (`wrangler dev --var DEV:1 --var LIM_MSG_IP_DAY:3`): Grenzen herabsetzen. Live gelten immer die Werte oben. */
+function lim(env, name, def) { const v = env && env.DEV === '1' ? Number(env['LIM_' + name]) : NaN; return Number.isFinite(v) && v > 0 ? v : def; }
+/* Tages- und Wochen-Decks (bock_20261109, vorlieben_90002950) zählen als eine Deck-Familie */
+const DECK_FAM = "CASE WHEN deck GLOB '*_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' THEN substr(deck, 1, length(deck) - 9) ELSE deck END";
+const deckFam = (d) => (/_\d{8}$/.test(d) ? d.slice(0, -9) : d);
+
 /* Idee spenden: anonyme Vorschläge für neue Inhalte. Keine Paar- oder Geräte-Kennung, nur Datum, Art und Text. */
 const IDEA_KINDS = ['frage', 'date', 'botschaft', 'piek', 'thema', 'sonstiges'];
 const IDEA_MIN = 8, IDEA_MAX = 240;
@@ -459,6 +483,10 @@ async function handle(req, env, ctx) {
 
   const a = await auth(env, body);
   if (!a) return err('auth', 401, req, env);
+  if (url.pathname !== '/pair/leave') { /* Trennen nie bremsen */
+    const p = url.pathname, kind = p === '/msg/send' ? 'send' : p === '/match/put' || p === '/match/clear' ? 'match' : p.startsWith('/push/') ? 'push' : 'read';
+    if (tooFast(kind, a.pair.id + '|' + a.dev, t, env)) return err('slow', 429, req, env);
+  }
   if (t - (a.pair.last_seen || 0) > 3600000) await env.DB.prepare('UPDATE pairs SET last_seen = ? WHERE id = ?').bind(t, a.pair.id).run(); // höchstens stündlich: spart Schreibkontingent
 
   /* ---- Status ---- */
@@ -483,6 +511,9 @@ async function handle(req, env, ctx) {
   /* ---- Mitteilungen: Push-Adresse dieses Geräts merken oder vergessen ---- */
   if (url.pathname === '/push/sub') {
     if (!pushEndpointOk(body.endpoint, env)) return err('input', 400, req, env);
+    const cur = await env.DB.prepare('SELECT endpoint FROM push_subs WHERE pair_id = ? AND dev = ?').bind(a.pair.id, a.dev).first();
+    if (cur && cur.endpoint === body.endpoint) return json({ ok: true }, 200, req, env); /* nichts Neues: nicht schreiben */
+    if (!(await rate(env, req, t, 'push', lim(env, 'PUSH_IP_DAY', PUSH_IP_DAY)))) return err('limit', 429, req, env);
     await env.DB.prepare('INSERT INTO push_subs (pair_id, dev, endpoint, updated, last_push) VALUES (?, ?, ?, ?, 0) ON CONFLICT(pair_id, dev) DO UPDATE SET endpoint = excluded.endpoint, updated = excluded.updated')
       .bind(a.pair.id, a.dev, body.endpoint, t).run();
     return json({ ok: true }, 200, req, env);
@@ -496,11 +527,15 @@ async function handle(req, env, ctx) {
     if (!isDeck(body.deck) || !Array.isArray(body.hashes) || body.hashes.length > MAX_HASHES) return err('input', 400, req, env);
     if (!body.hashes.every((h) => typeof h === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(h))) return err('hash', 400, req, env);
     const uniq = Array.from(new Set(body.hashes));
+    const c = await env.DB.prepare('SELECT COUNT(DISTINCT f) AS n, COALESCE(SUM(f = ?), 0) AS have FROM (SELECT ' + DECK_FAM + ' AS f FROM answers WHERE pair_id = ? AND dev = ?)').bind(deckFam(body.deck), a.pair.id, a.dev).first();
+    if (c && !c.have && c.n >= lim(env, 'MAX_DECKS', MAX_DECKS)) return err('decks', 429, req, env);
+    if (!(await rate(env, req, t, 'match', lim(env, 'MATCH_IP_DAY', MATCH_IP_DAY)))) return err('limit', 429, req, env);
     await env.DB.prepare('INSERT INTO answers (pair_id, dev, deck, hashes, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT(pair_id, dev, deck) DO UPDATE SET hashes = excluded.hashes, updated = excluded.updated')
       .bind(a.pair.id, a.dev, body.deck, JSON.stringify(uniq), t).run();
     // Tages-Decks (z. B. bock_20261109): ältere Tage desselben Geräts aufräumen
     const m = /^([a-z]+)_\d{8}$/.exec(body.deck);
-    if (m) await env.DB.prepare("DELETE FROM answers WHERE pair_id = ? AND dev = ? AND deck LIKE ? AND deck != ?").bind(a.pair.id, a.dev, m[1] + '\\_%', body.deck).run().catch(() => {});
+    /* 17.12.2026: ESCAPE ergänzt – ohne ihn ist \ in LIKE kein Fluchtzeichen, das Aufräumen fand nie etwas und alte Tages-Decks blieben liegen */
+    if (m) await env.DB.prepare("DELETE FROM answers WHERE pair_id = ? AND dev = ? AND deck LIKE ? ESCAPE '\\' AND deck != ?").bind(a.pair.id, a.dev, m[1] + '\\_%', body.deck).run().catch(() => {});
     return json({ ok: true, updated: t }, 200, req, env);
   }
   /* ---- Match: Schnittmenge holen (nur Hashes, die beide haben) ---- */
@@ -525,8 +560,12 @@ async function handle(req, env, ctx) {
   if (url.pathname === '/msg/send') {
     if (!a.other) return err('no partner', 409, req, env);
     if (typeof body.body !== 'string' || !body.body || body.body.length > MAX_MSG_BODY) return err('input', 400, req, env);
+    if (!(await rateTotal(env, t, 'msg', lim(env, 'MSG_DAY', MSG_DAY)))) return err('later', 429, req, env);
+    if (!(await rate(env, req, t, 'msg', lim(env, 'MSG_IP_DAY', MSG_IP_DAY)))) return err('limit', 429, req, env);
     await env.DB.prepare('INSERT INTO messages (pair_id, to_dev, body, created) VALUES (?, ?, ?, ?)').bind(a.pair.id, a.other, body.body, t).run();
-    await env.DB.prepare('DELETE FROM messages WHERE pair_id = ? AND id NOT IN (SELECT id FROM messages WHERE pair_id = ? ORDER BY id DESC LIMIT ?)').bind(a.pair.id, a.pair.id, MAX_MSGS_PER_PAIR).run();
+    /* Ablage je Paar begrenzen: nach Anzahl und nach Zeichen, die neuesten bleiben */
+    await env.DB.prepare('DELETE FROM messages WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id DESC) AS rn, SUM(LENGTH(body)) OVER (ORDER BY id DESC ROWS UNBOUNDED PRECEDING) AS sz FROM messages WHERE pair_id = ?) WHERE rn > ? OR sz > ?)')
+      .bind(a.pair.id, MAX_MSGS_PER_PAIR, lim(env, 'MAX_PAIR_CHARS', MAX_PAIR_CHARS)).run();
     // Anstupsen, außer bei stillen Nachrichten (quiet: Begrüßung, Lesebestätigung und Ähnliches)
     if (body.quiet !== true && ctx) ctx.waitUntil(pushPartner(env, a.pair.id, a.other));
     return json({ ok: true }, 200, req, env);
