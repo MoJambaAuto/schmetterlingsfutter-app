@@ -213,6 +213,7 @@
         if (Array.isArray(obj.g2k)) { p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20)); if (window.LZG2 && window.LZG2.g2kGot) window.LZG2.g2kGot(); }
         if (Array.isArray(obj.seen)) gotSeen(obj.seen, created);
         if (Array.isArray(obj.react)) gotReact(obj.react);
+        if (obj.g2ask && !obj.reply) send({ t: 'hello', name: S().sender, reply: true }).catch(() => {}); /* 3.75.0: Spielarten darf der Schatz schon erfahren – ohne Daten */
         L.save(); setTimeout(offerCheck, 300); return true;
       }
       const first = !p.name;
