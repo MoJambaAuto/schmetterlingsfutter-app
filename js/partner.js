@@ -136,9 +136,9 @@
   let checkOpen = false;
   function offerCheck() {
     const p = P().partner; if (!p || !p.check || !p.name || checkOpen || !S().onboarded) return;
-    checkOpen = true;
+    checkOpen = true; const tt = document.getElementById('toast'); if (tt) tt.classList.remove('show'); /* Hinweis „Fast verbunden“ nicht über der Frage stehen lassen */
     L.openSheet('<h3>💞 Ist das dein Schatz?</h3><p class="about" style="margin-bottom:16px">Verbunden mit <b>' + L.esc(p.name) + '</b>. Erst wenn du das bestätigst, teilt die App deine Jahrestage, deinen Geburtstag und deine Vorlieben.</p>' +
-      '<div class="row"><button class="pill-btn ghost" data-no>Nein, trennen</button><button class="pill-btn primary" data-yes>Ja, das ist mein Schatz</button></div>', (sh) => {
+      '<div class="row"><button class="pill-btn ghost" data-no>Nein, trennen</button><button class="pill-btn primary" data-yes>Ja, stimmt</button></div>', (sh) => {
       sh.querySelector('[data-yes]').onclick = () => { checkOpen = false; L.closeSheet(); confirmPartner(true); };
       sh.querySelector('[data-no]').onclick = () => { checkOpen = false; L.closeSheet(); confirmPartner(false); };
     });
@@ -148,7 +148,7 @@
     if (!ok) { await leavePair(); return; }
     const held = p.held; delete p.check; delete p.held; p.name = ''; L.save();
     if (held) { try { await handleIncoming(Object.assign(held, { t: 'hello' }), Date.now()); } catch (e) {} } /* wie ein erstes Hallo: übernehmen, eigene Angaben schicken */
-    L.save(); renderAll();
+    L.save(); renderAll(); if (window.LZC) window.LZC.celebrate(P().partner && P().partner.name);
   }
   function pairLink() { const p = P().partner; return (location.hostname === 'mojambaauto.github.io' ? 'https://app.schmetterlingsfutter.de/' : location.origin + location.pathname) + '?pair=' + fmtCode(p.pair, p.secret); }
 
@@ -855,7 +855,7 @@
   async function doJoin(code, btn) {
     const c = parseCode(code); if (!c) { L.toast(CODE_HINT); return; }
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
-    try { await joinPair(code); L.closeSheet(); renderAll(); if (window.LZC) window.LZC.celebrate(S().receiver); else { L.toast('💞 Verbunden! ' + S().receiver + ' bekommt gleich Bescheid.'); L.spawnHearts(14); } setTimeout(() => pull(true), 1500); return true; }
+    try { await joinPair(code); L.closeSheet(); renderAll(); L.toast('💞 Fast verbunden – gleich noch kurz bestätigen'); setTimeout(() => pull(true), 1500); return true; } /* 3.75.0: gefeiert wird erst nach „Ja“ (confirmPartner) */
     catch (e) {
       const msg = e.code === 'full' ? 'Dieser Code ist schon mit einem anderen Gerät verbunden.' : e.code === 'unknown' ? 'Code unbekannt oder abgelaufen (48 h).' : e.code === 'same device' ? 'Das ist dein eigener Code.' : e.code === 'update' ? 'Bitte die App deines Schatzes aktualisieren (einmal schließen und neu öffnen) – dann klappt es.' : e.status === 429 ? 'Zu viele Versuche. Bitte morgen nochmal.' : (e.message || 'Fehler');
       L.toast(msg); if (btn) { btn.disabled = false; btn.textContent = 'Beitreten'; }
