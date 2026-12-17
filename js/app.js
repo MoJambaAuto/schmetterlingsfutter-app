@@ -711,7 +711,30 @@
     };
     rd.readAsText(f); e.target.value = '';
   });
-  $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => { let lv = null; if (window.LZP) { try { lv = await window.LZP.leavePair(true); } catch (e) {} } try { localStorage.removeItem(STORE_KEY); } catch (e) {} if (lv && lv.state === 'lost' && window.LZP.leaveRemember) window.LZP.leaveRemember(lv.job); /* 3.75.0: jetzt ist Platz für den Löschauftrag */ location.reload(); }, true);
+  $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => {
+    let lv = null; if (window.LZP) { try { lv = await window.LZP.leavePair(true); } catch (e) {} }
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    S = defaults(); /* Nachbesserung 2: auch im Speicher leeren – bleibt die App offen (Warnung unten), schriebe ein späteres save() sonst alles zurück */
+    /* 3.75.0: jetzt ist Platz für den Löschauftrag. Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Klappt auch der zweite Versuch nicht
+       (Speicher gesperrt), nicht still neu laden – sagen, dass die Verbindung beim Dienst noch besteht, und weiter versuchen, solange die App offen ist. */
+    if (lv && lv.state === 'lost' && !(window.LZP.leaveRemember && window.LZP.leaveRemember(lv.job))) { resetUnconfirmed(lv.job); return; }
+    location.reload();
+  }, true);
+  function resetUnconfirmed(job) {
+    let done = false;
+    const tryNow = async (btn) => {
+      if (done) return; if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      if (window.LZP && await window.LZP.leaveNow(job)) { done = true; window.removeEventListener('online', onl); closeSheet(); toast('Beim Dienst gelöscht ✓'); setTimeout(() => location.reload(), 1200); return; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Nochmal versuchen'; toast(navigator.onLine === false ? 'Noch kein Internet' : 'Der Dienst antwortet gerade nicht'); }
+    };
+    const onl = () => tryNow(document.querySelector('#sheet [data-retry]'));
+    window.addEventListener('online', onl);
+    openSheet('<h3>⚠️ Beim Dienst noch nicht gelöscht</h3><p class="about" style="margin-bottom:14px">Auf diesem Handy ist alles gelöscht. Beim Dienst besteht eure Verbindung aber noch: Er ist gerade nicht erreichbar, und dieses Handy kann den Löschauftrag nicht speichern. Lass die App offen – kommt das Netz zurück, löscht sie von selbst, sonst tippe auf „Nochmal versuchen“. Oder bitte deinen Schatz, die Verbindung zu trennen. Ohne Trennen bleibt sie beim Dienst, bis sie 180 Tage lang nicht genutzt wurde.</p>' +
+      '<div class="row wrap"><button class="pill-btn ghost" data-close>Trotzdem schließen</button><button class="pill-btn primary" data-retry>Nochmal versuchen</button></div>', (sh) => {
+      sh.querySelector('[data-retry]').onclick = (e) => tryNow(e.currentTarget);
+      sh.querySelector('[data-close]').onclick = () => { done = true; window.removeEventListener('online', onl); location.reload(); };
+    });
+  }
   $('btnOnboardingAgain').onclick = (e) => { e.preventDefault(); startOnboarding(); };
 
   /* ---------- Onboarding ---------- */

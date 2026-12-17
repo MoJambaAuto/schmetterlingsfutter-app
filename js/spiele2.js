@@ -213,7 +213,9 @@
   /* Nicht gesendete Züge (Funkloch) gehen von selbst raus, sobald wieder Verbindung da ist – nicht erst beim erneuten Öffnen */
   let retrying = false;
   async function retryUnsent() {
-    if (retrying || !on() || (P().online && !P().online())) return; retrying = true;
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Vor „Ist das dein Schatz? – Ja“ geht kein Zug raus. Nicht im Takt nachfragen,
+       sonst öffnet jeder Versuch die Frage erneut – nach dem Ja holt der nächste Versuch den Zug nach. */
+    if (retrying || !on() || (P().online && !P().online()) || (P().P().partner && P().P().partner.check)) return; retrying = true;
     try { for (const g of Object.values(store())) { if (g.unsent && g.mode === 'relay' && !g.ab) { g.n--; g.unsent = false; await commit(g, { retry: 1 }); } } } finally { retrying = false; }
   }
   /* 3.71.3: Bei wackeligem Mobilnetz meldet das Handy weiter „online“ – es kommt kein online-Ereignis, und der Zug blieb liegen, bis man das

@@ -85,7 +85,9 @@
   /* ---------- Koppeln ---------- */
   async function createPair() {
     const secret = randomCode(SECRET_LEN);
-    const r = await post('/pair/new', { dev: devId(), jt: await joinProof(secret) }, true);
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): ck: 1 = diese App fragt vor dem Teilen. Der Dienst nimmt neue Kopplungen nur noch
+       zu solchen Einladungen an – Einladungen aus älteren Apps schickten Daten, sobald jemand beitrat. */
+    const r = await post('/pair/new', { dev: devId(), jt: await joinProof(secret), ck: 1 }, true);
     /* 3.75.0 (B9, Zweitprüfung 17.12.2026): Auch wer den Code verschickt, teilt erst nach „Ist das dein Schatz?“ – der Code könnte
        bei jemand anderem gelandet sein. Bestehende Paare haben kein check und bleiben, wie sie sind. */
     P().partner = { pair: r.pair, token: r.token, secret, role: 'a', joined: false, name: '', since: new Date().toISOString(), check: 1 };
@@ -108,11 +110,13 @@
   const LEAVE_KEY = 'sf.leave', LEAVE_KEEP = 190 * 864e5;
   function leaveQueue() { try { const q = JSON.parse(localStorage.getItem(LEAVE_KEY) || '[]'); return Array.isArray(q) ? q.filter((x) => x && typeof x.pair === 'string' && typeof x.token === 'string' && Date.now() - (x.at || 0) < LEAVE_KEEP).slice(-10) : []; } catch (e) { return []; } }
   function leaveStore(q) { try { if (q.length) localStorage.setItem(LEAVE_KEY, JSON.stringify(q)); else localStorage.removeItem(LEAVE_KEY); return true; } catch (e) { return false; } /* Speicher voll oder privater Modus */ }
-  /* Löschauftrag beim Dienst: true = gelöscht (401: war schon weg), false = später nochmal (kein Netz, Dienst gestört) */
+  /* Löschauftrag beim Dienst: true nur, wenn der Dienst das Löschen bestätigt (200 – auch „war schon weg“), sonst false = später nochmal.
+     Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Vorher galten 401 und andere Ablehnungen als gelöscht. Der Dienst antwortet jetzt
+     eindeutig (Paar weg = 200 mit gone, 401 nur noch bei falschem Zugang). */
   async function leaveSend(x) {
     if (!online() || !RELAY) return false;
     try { await post('/pair/leave', { pair: x.pair, dev: x.dev, token: x.token }, true); return true; }
-    catch (e) { return !(!e.status || e.status >= 500 || e.status === 408 || e.status === 429); }
+    catch (e) { return false; }
   }
   /* Gemerkt ist ein Auftrag erst, wenn er nachweislich im Speicher steht (Zweitprüfung 17.12.2026: Speicherfehler wurde verschluckt) */
   function leaveRemember(job) { leaveStore(leaveQueue().filter((y) => y.pair !== job.pair).concat(job)); return leaveQueue().some((y) => y.pair === job.pair && y.token === job.token); }
@@ -140,8 +144,23 @@
     pushLocalOff();
     P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); L.save(); keys = null;
     if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e) {} } /* 3.56.0: Raupenzeit – Geteiltes vom früheren Schatz sofort abräumen */
-    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : 'Hier getrennt. Beim Dienst wird gelöscht, sobald ' + (online() ? 'er wieder erreichbar ist.' : 'du wieder online bist.')); renderAll(); }
+    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : 'Hier getrennt. Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter' + (online() ? '.' : ', sobald du wieder online bist.')); renderAll(); }
     return { state, job };
+  }
+  /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Der offene Code stammt aus einer älteren Version dieser App. Der Dienst nimmt ihn
+     nicht mehr an (ältere Apps teilten sofort beim Beitritt). Neuen Code holen und den alten beim Dienst löschen. */
+  let renewing = false;
+  async function renewCode() {
+    const old = P().partner; if (renewing || !old || old.role !== 'a' || old.joined) return;
+    renewing = true;
+    try {
+      const job = { pair: old.pair, dev: devId(), token: old.token, at: Date.now() };
+      await createPair();
+      if (!(await leaveSend(job))) leaveRemember(job); /* sonst räumt der Dienst den alten Code nach 48 h selbst weg */
+      renderAll();
+      if (document.querySelector('#sheet [data-qr]')) { L.closeSheet(); pairSheet(); }
+      L.toast('Neuer Verbindungscode: Der alte stammte aus einer älteren App-Version. Schick deinem Schatz bitte den neuen.');
+    } catch (e) { /* beim nächsten Abholen nochmal */ } finally { renewing = false; }
   }
   /* 3.75.0 (B9): Nach dem ersten Hallo des Gegenübers fragen, ob es wirklich der Schatz ist. Ja: Vorgemerktes übernehmen und die eigenen
      Angaben schicken (wie bisher beim ersten Hallo). Nein: trennen. Ohne Antwort fragt die App beim nächsten Start erneut. */
@@ -163,15 +182,27 @@
     if (held) { try { await handleIncoming(Object.assign(held, { t: 'hello' }), Date.now()); } catch (e) {} } /* wie ein erstes Hallo: übernehmen, eigene Angaben schicken */
     L.save(); renderAll(); if (window.LZC) window.LZC.celebrate(P().partner && P().partner.name);
     if (window.LZX && window.LZX.syncSoon) window.LZX.syncSoon(); /* Futterstand ging vorher nicht raus */
+    if (heldBack) { heldBack = false; setTimeout(() => L.toast('Was du vor dem Bestätigen senden wolltest, ist noch nicht raus – bitte jetzt nochmal senden.'), 1500); }
   }
   function pairLink() { const p = P().partner; return (location.hostname === 'mojambaauto.github.io' ? 'https://app.schmetterlingsfutter.de/' : location.origin + location.pathname) + '?pair=' + fmtCode(p.pair, p.secret); }
 
   /* ---------- Nachrichten ---------- */
   const QUIET = { hello: 1, seen: 1, matchdone: 1 }; // kein Anstupsen: Begrüßung, Lesebestätigung, Abgleich
   const HELD = ['dates', 'fam', 'pfad', 'reise', 'food']; /* 3.75.0 (B9): Angaben, die erst nach deinem Ja zum Gegenüber rausgehen */
+  /* Nachbesserung 2: Botschaft, Foto, Gutschein, Geschenk oder Jingle vor dem Ja blieben hier – nach dem Ja daran erinnern (Spielzüge holt
+     die App selbst nach) */
+  const USER_SENT = { msg: 1, pic: 1, coupon: 1, gift: 1, jingle: 1 }; let heldBack = false;
   async function send(obj) {
     if (!paired()) throw new Error('Nicht verbunden');
     const unsure = !!P().partner.check;
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Bis zu deinem „Ja, stimmt“ geht außer dem Hallo (Vorname, Spielarten) nichts raus –
+       auch keine Botschaft, kein Foto, kein Gutschein, kein Spielzug. Stattdessen kommt die Frage „Ist das dein Schatz?“. */
+    if (unsure && obj.t !== 'hello') {
+      if (USER_SENT[obj.t]) heldBack = true;
+      if (P().partner.name) setTimeout(offerCheck, 0);
+      else setTimeout(() => L.toast('Erst bestätigen: Sobald sich dein Schatz meldet, fragt die App „Ist das dein Schatz?“. Danach kannst du senden.'), 60);
+      const e = new Error('Erst bestätigen'); e.code = 'check'; throw e;
+    }
     if (unsure && obj.t === 'hello') {
       if (HELD.some((k) => obj[k] != null)) { const e = new Error('Erst bestätigen'); e.code = 'check'; throw e; } /* Absender versucht es später von selbst nochmal */
       obj = Object.assign({}, obj); delete obj.pron;
@@ -197,6 +228,7 @@
       const r = await post('/msg/pull', {});
       lastPull = Date.now();
       const p = P().partner;
+      if (r.old === true && p.role === 'a' && !p.joined) { setTimeout(renewCode, 0); return; } /* Nachbesserung 2: Code aus älterer Version */
       if (r.joined && !p.joined) { p.joined = true; L.save(); if (window.LZC) setTimeout(() => { if (document.querySelector('#sheet [data-qr]')) L.closeSheet(); if (!(P().partner && P().partner.check)) window.LZC.celebrate(); }, 700); } /* 3.75.0: mit offener Bestätigung gefeiert wird erst nach „Ja“ */
       const ids = []; let news = 0;
       for (const m of r.messages || []) {
@@ -514,7 +546,7 @@
   function playDeck(deckId, forcePass) {
     const deck = deckById(deckId); if (!deck) return;
     if (deck.adult && !S().intim) { L.toast('Erst den Bereich „Zweisamkeit“ in den Einstellungen ⚙️ einschalten (18+)'); return; }
-    const canRelay = !!(paired() && joined() && RELAY) && !deck.local; /* 3.54.0: deck.local = nur an einem Handy, nichts geht an den Vermittlungsdienst */
+    const canRelay = !!(paired() && joined() && RELAY) && !deck.local && !P().partner.check; /* 3.54.0: deck.local = nur an einem Handy, nichts geht an den Vermittlungsdienst. Nachbesserung 2: Antworten gehen erst nach „Ja, stimmt“ raus */
     const mode = (!forcePass && canRelay) ? 'relay' : 'pass';
     window.LZS && window.LZS.count('deck_open:' + deck.id);
     { let hit = false; P().inbox.forEach((m) => { if (m.t === 'match' && m.deck === deck.id && !m.read) { m.read = true; hit = true; } }); if (hit) { L.save(); renderInboxBadge(); flushSeen(); } }
@@ -581,6 +613,7 @@
     openMatch('<div class="match-head"><span></span><div class="eyebrow" style="margin:0">Übertrage …</div><span></span></div><div class="match-intro"><div class="match-emoji">🔒</div><p class="about">Deine Antworten werden verschlüsselt verglichen.</p></div>');
     try {
       const sd = g.sd || serverDeck(deck);
+      if (P().partner && P().partner.check) { setTimeout(offerCheck, 0); throw new Error('Erst bestätigen, dass das dein Schatz ist.'); } /* Nachbesserung 2: keine Antworten vor dem Ja */
       const hashes = await hashesFor(deck, sd, g.mine);
       await post('/match/put', { deck: sd, hashes });
       const rec = { date: new Date().toISOString(), mode: 'relay', mine: yesList(g.mine), open: [], matches: null, partnerDone: false, sd };
@@ -873,7 +906,8 @@
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
     try { await joinPair(code); L.closeSheet(); renderAll(); L.toast('💞 Fast verbunden – gleich noch kurz bestätigen'); setTimeout(() => pull(true), 1500); return true; } /* 3.75.0: gefeiert wird erst nach „Ja“ (confirmPartner) */
     catch (e) {
-      const msg = e.code === 'full' ? 'Dieser Code ist schon mit einem anderen Gerät verbunden. Hast du ihn gerade erst bekommen? Dann sollte dein Schatz trennen und dir einen neuen schicken.' : e.code === 'unknown' ? 'Code unbekannt oder abgelaufen (48 h).' : e.code === 'same device' ? 'Das ist dein eigener Code.' : e.code === 'update' ? 'Bitte die App deines Schatzes aktualisieren (einmal schließen und neu öffnen) – dann klappt es.' : e.status === 429 ? 'Zu viele Versuche. Bitte morgen nochmal.' : (e.message || 'Fehler');
+      /* Nachbesserung 2 (17.12.2026): Nach dem Update ersetzt die einladende App einen alten Code sofort – bei „unbekannt“ deshalb um einen neuen bitten */
+      const msg = e.code === 'full' ? 'Dieser Code ist schon mit einem anderen Gerät verbunden. Hast du ihn gerade erst bekommen? Dann sollte dein Schatz trennen und dir einen neuen schicken.' : e.code === 'unknown' ? 'Code unbekannt oder abgelaufen (48 h). Bitte deinen Schatz um einen neuen Code.' : e.code === 'same device' ? 'Das ist dein eigener Code.' : e.code === 'update' ? 'Bitte die App deines Schatzes aktualisieren (einmal schließen und neu öffnen) – dann klappt es.' : e.code === 'inviter' ? 'Dieser Code stammt aus einer älteren App-Version und gilt nicht mehr. Bitte deinen Schatz, die App einmal ganz zu schließen und neu zu öffnen – dann zeigt sie einen neuen Code.' : e.status === 429 ? 'Zu viele Versuche. Bitte morgen nochmal.' : (e.message || 'Fehler');
       L.toast(msg); if (btn) { btn.disabled = false; btn.textContent = 'Beitreten'; }
       return false;
     }
@@ -1058,7 +1092,7 @@
       c.classList.remove('hidden');
       const head = '<div class="eyebrow zw-head">Zwischen euch</div>';
       if (!p) c.innerHTML = head + '<p class="zw-one">Verbinde deine App mit der von ' + L.esc(S().receiver) + '.</p>' +
-        (leavePending() ? '<p class="zw-one" data-leavewait>⏳ Das Trennen wird beim Dienst noch nachgeholt.</p>' : '') + /* 3.75.0: ausstehend statt still */
+        (leavePending() ? '<p class="zw-one" data-leavewait>⏳ Trennen beim Dienst noch nicht bestätigt – die App versucht es weiter.</p>' : '') + /* 3.75.0: ausstehend statt still */
         '<div class="row wrap zw-foot"><button class="pill-btn small primary" data-pair>Jetzt verbinden</button><button class="pill-btn small ghost" data-bock>🔥 Bock heute?</button></div>';
       else if (!p.joined) c.innerHTML = head + '<p class="zw-one">⏳ Dein Code ist bereit – ' + L.esc(S().receiver) + ' muss ihn noch öffnen.</p><div class="row wrap zw-foot"><button class="pill-btn small primary" data-pair>Link schicken</button><button class="pill-btn small ghost" data-check>Prüfen</button></div>';
       else if (p.check) c.innerHTML = head + (p.name /* 3.75.0 (B9): Bestätigung offen – erst danach teilt die App Persönliches */
@@ -1239,7 +1273,7 @@
   setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 45000);
   $('obFinish').addEventListener('click', () => setTimeout(() => { renderAll(); offerPendingPair(); }, 80));
 
-  window.LZP = { enc: encrypt, dec: decrypt, devId, createPair, doJoin, searchSheet, searchFormHtml, bindSearch, activity, deckStatus, openDeckFromStatus, explored, P, paired, joined, partnerName, sendOrShare, sendCoupon, send, pull, pairSheet, inboxSheet, renderPost, timeline, openItem, react, reactBar, REACTS, playDeck, renderDecks, renderAll, renderGiftRadar, amazonUrl, tips, tipOf, tipsHtml, bindTips, mountTips, leavePair, leaveRemember, unread, RELAY, on, inboxType, openMatch, closeMatch, online, pairLink, ideaSheet, reportSheet, iosBrowser, commonSheet, renderCommon, pushOn, pushOff, pushSupported, renderPush, partnerPron: () => (P().partner && P().partner.pron) || '', announce: () => { if (paired() && joined()) send({ t: 'hello', name: S().sender, pron: S().pron || '' }).catch(() => {}); } };
+  window.LZP = { enc: encrypt, dec: decrypt, devId, createPair, doJoin, searchSheet, searchFormHtml, bindSearch, activity, deckStatus, openDeckFromStatus, explored, P, paired, joined, partnerName, sendOrShare, sendCoupon, send, pull, pairSheet, inboxSheet, renderPost, timeline, openItem, react, reactBar, REACTS, playDeck, renderDecks, renderAll, renderGiftRadar, amazonUrl, tips, tipOf, tipsHtml, bindTips, mountTips, leavePair, leaveRemember, leaveNow: leaveSend, unread, RELAY, on, inboxType, openMatch, closeMatch, online, pairLink, ideaSheet, reportSheet, iosBrowser, commonSheet, renderCommon, pushOn, pushOff, pushSupported, renderPush, partnerPron: () => (P().partner && P().partner.pron) || '', announce: () => { if (paired() && joined()) send({ t: 'hello', name: S().sender, pron: S().pron || '' }).catch(() => {}); } };
   /* 3.75.0 (B9): Code noch mit der Vorversion erzeugt und noch nicht geöffnet – auch dann erst nach „Ist das dein Schatz?“ teilen */
   { const p0 = P().partner; if (p0 && p0.role === 'a' && !p0.joined && p0.check === undefined) { p0.check = 1; L.save(); } }
   renderAll(); handlePairParam();

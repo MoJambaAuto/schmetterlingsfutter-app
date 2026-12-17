@@ -6,11 +6,14 @@
 //         (ohne Angabe: 3.74.1 aus dem Repo, git archive c497063). Die alte App läuft unter /old/ auf demselben Server.
 // Prüft:  B9  Kopplungs-Link neutral; beide Handys fragen „Ist das dein Schatz?“ (Text je nach Rolle) und teilen erst danach Daten,
 //             Geburtstag, Vorlieben, Pronomen, Futterstand; „Nein“ auf jeder Seite trennt; weggetippte Frage über die Startseite;
-//             alte App darf nicht mehr beitreten (Dienst verlangt das Update), alte App als Einladende, offener Code aus der alten App;
-//             bestehende Paare nach dem Update ohne Frage (auch wenn nur einer aktualisiert); Spielarten-Frage vorher beantwortet;
-//             schon benutzter Code sagt, was zu tun ist.
+//             alte App darf nicht mehr beitreten (Dienst verlangt das Update); Einladung aus der alten App nimmt niemand an, nach dem Update
+//             holt die App von selbst einen neuen Code (Nachbesserung 2); offener Code aus der alten App ebenso; vor dem Ja keine Botschaft und
+//             kein Gleichklang über zwei Handys; bestehende Paare nach dem Update ohne Frage (auch wenn nur einer aktualisiert);
+//             Spielarten-Frage vorher beantwortet; schon benutzter Code sagt, was zu tun ist.
 //         MV-04 Trennen ohne Netz: Auftrag gemerkt (ohne Geheimnis), Hinweis auf der Startseite, online nachgeholt (online-Ereignis, Neustart);
-//             Dienst gestört (503): gemerkt; Speicher voll: Verbindung bleibt + ehrliche Meldung; „Alles löschen“ legt den Auftrag danach ab.
+//             Dienst gestört (503) und ungeklärte Ablehnung (403): nicht als gelöscht gemeldet; Schatz war schneller: gelöscht;
+//             Speicher voll: Verbindung bleibt + ehrliche Meldung; „Alles löschen“ legt den Auftrag danach ab; Speicher dauerhaft gesperrt:
+//             ehrliche Meldung statt still neu laden, nachgeholt sobald online; danach neu koppeln.
 //         B5  Spielstände mit HTML, fremder Spielart oder Kennung werden verworfen; ein echter Spielstand kommt weiter an.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdtemp } from 'node:fs/promises'; import path from 'node:path';
 import os from 'node:os'; import { execSync } from 'node:child_process';
@@ -87,6 +90,15 @@ ok(sa.partner.name === 'Bea' && noData(sa), 'A kennt nur den Namen, nichts von B
 let qa = await asked(A);
 ok(qa && /Verbunden mit Bea/.test(qa) && /wenn dein Schatz den Code gerade geöffnet hat/.test(qa), 'A (hat den Code verschickt) wird gefragt, Text passend zur Rolle');
 ok(await ev(A, () => LZP.send({ t: 'hello', name: 'Alex', reply: true, food: 5 }).then(() => 'raus', (e) => e.code)) === 'check', 'vor dem Ja: Futterstand wird zurückgehalten');
+/* Nachbesserung 2: vor dem eigenen Ja geht auch keine Botschaft raus – stattdessen kommt die Frage */
+await ev(A, () => LZ.closeSheet());
+ok(await ev(A, () => LZP.send({ t: 'msg', text: 'Geheimnis vor dem Ja' }).then(() => 'raus', (e) => e.code)) === 'check' && !!(await asked(A)), 'vor dem Ja: Botschaft bleibt hier, die App fragt „Ist das dein Schatz?“');
+ok(await ev(A, () => LZP.send({ t: 'game', g: 'story', id: 'x1', op: 'add', n: 0, text: 'Es war einmal' }).then(() => 'raus', (e) => e.code)) === 'check', 'vor dem Ja: auch kein Spielzug');
+await ev(A, () => LZ.closeSheet());
+const deckId = await ev(A, () => LUZIFER_DATA.decks.find((d) => !d.adult && !d.local && !d.common).id);
+await ev(A, (d) => LZP.playDeck(d), deckId); await sleep(400);
+ok(await ev(A, () => !document.querySelector('[data-mode="relay"]') && /Erst du, dann/.test(document.body.innerText)), 'vor dem Ja: Gleichklang nur an einem Handy, keine Antworten an den Dienst');
+await ev(A, () => { try { LZP.closeMatch(); } catch (e) {} }); await sleep(200);
 await pull(B);
 let sb = await state(B);
 const h = sb.partner.held || {};
@@ -125,6 +137,13 @@ sa = await state(A);
 ok(!sa.partner.check && sa.anniversary === '2020-05-17' && sa.partnerBirthday === '1991-03-03' && (sa.partnerLikes || []).includes('sport'), 'A nach „Ja“: Jahrestag, Geburtstag und Vorlieben von B übernommen');
 await pull(B); sb = await state(B);
 ok(sb.partnerBirthday === '1990-02-02' && (sb.partnerLikes || []).join() === 'kochen,kaffee', 'B bekommt erst jetzt Geburtstag und Vorlieben von A');
+ok(!JSON.stringify(sb).includes('Geheimnis vor dem Ja') && !JSON.stringify(sb).includes('Es war einmal'), 'die Botschaft und der Spielzug von vor dem Ja sind nie angekommen');
+await ev(A, () => LZP.send({ t: 'msg', text: 'Jetzt darf ich' })); await sleep(300); await pull(B);
+ok(JSON.stringify(await state(B)).includes('Jetzt darf ich'), 'nach dem Ja gehen Botschaften raus');
+ok(!!(await until(async () => /noch nicht raus – bitte jetzt nochmal senden/.test(await toasts(A)), 4000)), 'nach dem Ja: Hinweis, dass die Botschaft von vorher nicht raus ist');
+await ev(A, (d) => LZP.playDeck(d), deckId); await sleep(400);
+ok(await ev(A, () => !!document.querySelector('[data-mode="relay"]')), 'nach dem Ja: Gleichklang über zwei Handys wieder möglich');
+await ev(A, () => { try { LZP.closeMatch(); } catch (e) {} }); await sleep(200);
 
 /* ---------- B9: „Nein“ auf der Seite, die den Code verschickt hat ---------- */
 const C = await phone('C', 'localhost', { sender: 'Chris', receiver: 'Dana', myBirthday: '1985-05-05' });
@@ -172,35 +191,55 @@ await open(O1); await ev(O1, (k) => LZP.doJoin(k), c5); await sleep(700);
 await pull(N1); await pull(O1);
 ok(!!(await asked(N1)) && !!(await asked(O1)) && noData(await state(N1)) && !(await state(O1)).partnerBirthday, 'nach dem Update: beide werden gefragt, vorher nichts geteilt');
 
-/* ---------- Mischpaar: alte App verschickt den Code, neue App öffnet ihn ---------- */
+/* ---------- Mischpaar: alte App verschickt den Code, neue App öffnet ihn → Dienst lehnt ab (Nachbesserung 2) ---------- */
+/* Die alte App schickte Jahrestag, Geburtstag und Vorlieben, sobald jemand beitrat – vor jeder Frage. Darum nimmt der Dienst ihre Einladungen nicht mehr an. */
 const O2 = await phone('O2 alt', 'localhost', { sender: 'Kim', receiver: 'Lou', anniversary: '2015-01-15', myBirthday: '1980-01-01' }, { old: true });
 const N2 = await phone('N2 neu', '127.0.0.1', { sender: 'Lou', receiver: 'Kim', myBirthday: '1982-02-02' });
 const c6 = await code(O2);
 await ev(N2, (k) => LZP.doJoin(k), c6); await sleep(700);
+ok(!(await state(N2)).partner && /älteren App-Version und gilt nicht mehr/.test(await toasts(N2)), 'Einladung aus der alten App: Beitritt abgelehnt, Hinweis „… älteren App-Version …“');
+await pull(O2); await sleep(300);
+ok(!(await state(O2)).partner.joined && !(await state(O2)).partnerBirthday && noData(await state(N2)), 'keiner bekommt etwas vom anderen');
+/* Die alte App wird aktualisiert: Sie holt von selbst einen neuen Code, der alte ist beim Dienst gelöscht */
+const o2old = (await state(O2)).partner, o2dev = await devOf(O2);
+await open(O2); await pull(O2); await sleep(1500);
+const o2new = (await state(O2)).partner;
+ok(o2new && o2new.pair !== o2old.pair && o2new.check === 1 && /Neuer Verbindungscode/.test(await toasts(O2)), 'nach dem Update: neuer Code von selbst, Hinweis „Neuer Verbindungscode …“');
+ok(await relayStatus(o2old, o2dev) === 401, 'alter Code beim Dienst gelöscht');
+const c6b = await ev(O2, () => decodeURIComponent(LZP.pairLink().split('pair=')[1]));
+await ev(N2, (k) => LZP.doJoin(k), c6b); await sleep(700);
 await pull(O2); await sleep(300); await pull(N2);
-const qn2 = await asked(N2);
-ok(qn2 && /Verbunden mit Kim/.test(qn2) && noData(await state(N2)), 'neue App fragt, Angaben der alten nur vorgemerkt');
-ok(!(await state(O2)).partnerBirthday, 'alte App bekommt vor dem Ja nichts');
-await click(N2, '#sheet [data-yes]'); await sleep(1200);
-const sn2 = await state(N2);
-ok(sn2.anniversary === '2015-01-15' && sn2.partnerBirthday === '1980-01-01', 'nach „Ja“: Jahrestag und Geburtstag der alten übernommen');
-await pull(O2);
-ok((await state(O2)).partnerBirthday === '1982-02-02', 'alte App bekommt danach den Geburtstag');
+ok(!!(await asked(N2)) && !!(await asked(O2)) && noData(await state(N2)) && !(await state(O2)).partnerBirthday, 'mit dem neuen Code: beide werden gefragt, vorher nichts geteilt');
+await click(N2, '#sheet [data-yes]'); await sleep(900); await click(O2, '#sheet [data-yes]'); await sleep(1200);
+await pull(N2); await pull(O2); await pull(N2);
+ok((await state(N2)).partnerBirthday === '1980-01-01' && (await state(O2)).partnerBirthday === '1982-02-02', 'nach beiden „Ja“: Geburtstage ausgetauscht');
 
 /* ---------- Code noch mit der alten App erzeugt, dann Update: auch dieser Code fragt erst ---------- */
 const O5 = await phone('O5', 'localhost', { sender: 'Pia', receiver: 'Ole', myBirthday: '1984-04-04' }, { old: true });
-const c8 = await code(O5);
-ok((await state(O5)).partner.check === undefined, 'alte App: Code ohne Bestätigung erzeugt');
-await open(O5);
-ok((await state(O5)).partner.check === 1, 'nach dem Update: offener Code verlangt die Bestätigung');
+const c8 = await code(O5), o5old = (await state(O5)).partner, o5dev = await devOf(O5);
+ok(o5old.check === undefined, 'alte App: Code ohne Bestätigung erzeugt');
+/* Nach dem Update holt die App beim ersten Abholen sofort einen neuen Code (Dienst meldet old) – der alte ist dann schon gelöscht.
+   Das erste Abholen startet erst nach dem load-Ereignis; der Test holt deshalb selbst ab (wie bei O2), statt auf die Ladezeit zu warten. */
+await open(O5); await pull(O5);
+const o5new = await until(async () => { const p = (await state(O5)).partner; return p && p.pair !== o5old.pair && await relayStatus(o5old, o5dev) === 401 && p; }, 6000);
+ok(o5new && o5new.check === 1, 'nach dem Update: neuer Code von selbst (mit Bestätigung), alter beim Dienst gelöscht');
 const N5 = await phone('N5', '127.0.0.1', { sender: 'Ole', receiver: 'Pia', anniversary: '2012-12-12' });
-await ev(N5, (k) => LZP.doJoin(k), c8); await sleep(600); await pull(O5); await pull(N5);
-ok(!!(await asked(O5)) && !(await state(N5)).partnerBirthday && noData(await state(O5)), 'beide werden gefragt, vorher nichts geteilt');
+await ev(N5, (k) => LZP.doJoin(k), c8); await sleep(600);
+ok(!(await state(N5)).partner && /unbekannt oder abgelaufen.*neuen Code|älteren App-Version/.test(await toasts(N5)), 'Code aus der alten Version gilt nicht mehr, Hinweis: neuen Code holen');
+const c8b = await ev(O5, () => decodeURIComponent(LZP.pairLink().split('pair=')[1]));
+ok(c8b !== c8, 'aktualisierte App zeigt den neuen Code');
+await ev(N5, (k) => LZP.doJoin(k), c8b); await sleep(600); await pull(O5); await pull(N5);
+ok(!!(await asked(O5)) && !(await state(N5)).partnerBirthday && noData(await state(O5)), 'neuer Code: beide werden gefragt, vorher nichts geteilt');
 
 /* ---------- Bestehendes Paar (alte App auf beiden Handys), dann Update ---------- */
 const O3 = await phone('O3', 'localhost', { sender: 'Max', receiver: 'Nia' }, { old: true });
 const O4 = await phone('O4', '127.0.0.1', { sender: 'Nia', receiver: 'Max', anniversary: '2014-04-04' });
+/* So gekoppelt, wie es vor dem Update des Dienstes ging: Die alte App legt die Einladung an (hier mit Kennzeichen nachgeholt,
+   weil der neue Dienst sonst niemanden beitreten lässt). Für ein schon verbundenes Paar spielt das Kennzeichen keine Rolle
+   (Dienst-Test: bestehendes Paar ohne Kennzeichen). */
+await O3.ctx.route('**/pair/new', (r) => { if (r.request().method() !== 'POST') return r.continue(); const b = JSON.parse(r.request().postData() || '{}'); b.ck = 1; return r.continue({ postData: JSON.stringify(b) }); });
 const c7 = await code(O3);
+await O3.ctx.unroute('**/pair/new');
 await ev(O4, (k) => LZP.doJoin(k), c7); await sleep(700); await pull(O3); await pull(O4);
 if (await asked(O4)) { await click(O4, '#sheet [data-yes]'); await sleep(900); }
 await open(O4, true); await sleep(300); await pull(O3); await pull(O4); await pull(O3); /* O4 zurück auf die alte App: jetzt ein altes Paar */
@@ -240,9 +279,24 @@ const T = await phone('T', 'localhost', { sender: 'Tom', receiver: 'Uma' }), U =
 await pairUp(T, U);
 const tpart = (await state(T)).partner, tdev = await devOf(T);
 await T.ctx.route('**/pair/leave', (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '{"error":"busy"}' }));
-ok(await ev(T, () => LZP.leavePair().then((r) => r.state)) === 'later' && (await toasts(T)).includes('sobald er wieder erreichbar ist'), 'Dienst gestört: gemerkt, Hinweis „sobald er wieder erreichbar ist“');
+ok(await ev(T, () => LZP.leavePair().then((r) => r.state)) === 'later' && (await toasts(T)).includes('noch nicht bestätigt'), 'Dienst gestört: gemerkt, Hinweis „noch nicht bestätigt – die App versucht es weiter“');
 await T.ctx.unroute('**/pair/leave'); await ev(T, () => window.dispatchEvent(new Event('online'))); await sleep(1200);
 ok((await ev(T, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(tpart, tdev) === 401, 'später nachgeholt');
+/* Nachbesserung 2: ungeklärte Ablehnung (403) zählt nicht als gelöscht */
+const T2 = await phone('T2', 'localhost', { sender: 'Tia', receiver: 'Udo' }), U2 = await phone('U2', '127.0.0.1', { sender: 'Udo', receiver: 'Tia' });
+await pairUp(T2, U2);
+const t2part = (await state(T2)).partner, t2dev = await devOf(T2);
+await T2.ctx.route('**/pair/leave', (r) => r.request().method() !== 'POST' ? r.continue() : r.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: '{"error":"forbidden"}' }));
+ok(await ev(T2, () => LZP.leavePair().then((r) => r.state)) === 'later' && (await toasts(T2)).includes('noch nicht bestätigt'), 'ungeklärte Ablehnung (403): nicht als gelöscht gemeldet, Auftrag bleibt');
+ok(await ev(T2, () => !!document.querySelector('#partnerCard [data-leavewait]')) && await relayStatus(t2part, t2dev) === 200, 'Startseite: „noch nicht bestätigt“, Paar beim Dienst noch da');
+await T2.ctx.unroute('**/pair/leave'); await ev(T2, () => window.dispatchEvent(new Event('online'))); await sleep(1200);
+ok((await ev(T2, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(t2part, t2dev) === 401, 'später bestätigt gelöscht');
+/* Schatz war schneller: Paar beim Dienst schon weg → Dienst bestätigt (gone) */
+await pull(U2); /* U2 merkt die Trennung */
+const X1 = await phone('X1', 'localhost', { sender: 'Xia', receiver: 'Yan' }), Y1 = await phone('Y1', '127.0.0.1', { sender: 'Yan', receiver: 'Xia' });
+await pairUp(X1, Y1);
+await ev(Y1, () => LZP.leavePair()); await sleep(300);
+ok(await ev(X1, () => LZP.leavePair().then((r) => r.state)) === 'ok' && (await toasts(X1)).includes('Verbindung getrennt'), 'Schatz hat schon getrennt: Dienst bestätigt, „Verbindung getrennt“');
 
 /* Speicher voll und offline: nicht still trennen */
 const V = await phone('V', 'localhost', { sender: 'Vic', receiver: 'Wim' }), W = await phone('W', '127.0.0.1', { sender: 'Wim', receiver: 'Vic' });
@@ -271,6 +325,26 @@ ok(rq.length === 1 && rq[0].pair === rpart.pair && !(await state(R)).partner, '�
 ok(await ev(R, () => !!document.querySelector('#partnerCard [data-leavewait]')), 'Startseite zeigt: wird nachgeholt');
 await R.ctx.unroute('**/pair/leave'); await ev(R, () => window.dispatchEvent(new Event('online'))); await sleep(1200);
 ok((await ev(R, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(rpart, rdev) === 401, 'nachgeholt, beim Dienst gelöscht');
+await pull(S); ok(!(await state(S)).partner, 'S merkt die Trennung');
+await pairUp(R, S);
+ok((await state(R)).partner && !(await state(R)).partner.check && (await state(S)).partner && !(await state(S)).partner.check, 'nach „Alles löschen“: neu gekoppelt und beide bestätigt');
+
+/* Nachbesserung 2: „Alles löschen“, Speicher dauerhaft gesperrt und kein Dienst – nicht still neu laden */
+const R2 = await phone('R2', 'localhost', { sender: 'Ria', receiver: 'Sol' }), S2 = await phone('S2', '127.0.0.1', { sender: 'Sol', receiver: 'Ria' });
+await pairUp(R2, S2);
+const r2part = (await state(R2)).partner, r2dev = await devOf(R2);
+await R2.ctx.route('**/pair/leave', (r) => r.abort());
+await ev(R2, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'sf.leave') throw new DOMException('gesperrt', 'SecurityError'); return set.call(this, k, v); }; });
+let reloaded = false; R2.page.once('load', () => { reloaded = true; });
+await click(R2, '#btnReset'); await sleep(300); await click(R2, '#sheet [data-ok]'); await sleep(1500);
+const warn = await sheetText(R2);
+ok(!reloaded && /Beim Dienst noch nicht gelöscht/.test(warn) && /deinen Schatz/.test(warn), '„Alles löschen“ ohne Speicher und Dienst: ehrliche Meldung statt still neu laden');
+ok(await ev(R2, () => !(JSON.parse(localStorage.getItem('luzifer.v2') || '{}').partner)) && await relayStatus(r2part, r2dev) === 200, 'hier ist die Verbindung weg, beim Dienst besteht das Paar noch');
+ok(await ev(R2, () => { LZ.save(); const s = JSON.parse(localStorage.getItem('luzifer.v2') || '{}'); return s.sender !== 'Ria' && !s.partner; }), 'Warnung offen: ein späteres Speichern schreibt die gelöschten Daten nicht zurück');
+await R2.ctx.unroute('**/pair/leave');
+await Promise.all([R2.page.waitForEvent('load', { timeout: 15000 }), ev(R2, () => window.dispatchEvent(new Event('online')))]);
+ok(await relayStatus(r2part, r2dev) === 401, 'wieder online, App noch offen: beim Dienst gelöscht, dann neu geladen');
+await pull(S2); ok(!(await state(S2)).partner, 'S2 merkt die Trennung');
 
 /* Neustart statt online-Ereignis */
 const E2 = await phone('E2', 'localhost', { sender: 'Eli', receiver: 'Fin' }), F2 = await phone('F2', '127.0.0.1', { sender: 'Fin', receiver: 'Eli' });
@@ -279,7 +353,7 @@ const fpart = (await state(F2)).partner, fdev = await devOf(F2);
 await F2.ctx.setOffline(true); await ev(F2, () => LZP.leavePair(true)); await sleep(300);
 await F2.ctx.setOffline(false); await F2.page.reload(); await F2.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(1500);
 ok((await ev(F2, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(fpart, fdev) === 401, 'nach Neustart nachgeholt');
-for (const X of [T, U, V, W, R, S, E2, F2]) await X.ctx.close().catch(() => {});
+for (const X of [T, U, T2, U2, X1, Y1, V, W, R, S, R2, S2, E2, F2]) await X.ctx.close().catch(() => {});
 
 /* ---------- B5: Spielstände prüfen ---------- */
 const G = await phone('G', 'localhost', { sender: 'Gil', receiver: 'Hel' }), H = await phone('H', '127.0.0.1', { sender: 'Hel', receiver: 'Gil' });

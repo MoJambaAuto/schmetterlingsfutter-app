@@ -41,10 +41,27 @@ async function phone(name, opts = {}) {
   return { name, ctx, page, net };
 }
 const ev = (p, fn, arg) => p.page.evaluate(fn, arg);
+/* 3.75.0 (Fachprüfung B9, Zweitprüfung 17.12.2026): Nach dem Koppeln fragen beide Apps „Ist das dein Schatz?“ – erst nach „Ja“ sendet
+   eine App Spielzüge und Botschaften. Die Frage kommt nur nach der Einführung; die ist hier ausgeblendet und gilt als erledigt. */
+async function bestaetigen(A, B) {
+  for (let i = 0; i < 80; i++) {
+    let offen = 0;
+    for (const P of [A, B]) {
+      const s = await ev(P, () => { const p = LZP.P().partner; if (!p || !p.check) return 'fertig';
+        const b = document.querySelector('#modal.open #sheet [data-chk]') && document.querySelector('#modal.open #sheet [data-yes]'); if (b) { b.click(); return 'ja'; }
+        LZP.pull(true).catch(() => {}); LZP.send({ t: 'x' }).catch(() => {}); return 'warte'; }); /* Senden vor dem Ja öffnet die Frage */
+      if (s !== 'fertig') offen++;
+    }
+    if (!offen) return true;
+    await sleep(250);
+  }
+  return false;
+}
 async function koppeln(A, B) {
+  for (const P of [A, B]) await ev(P, () => { LZ.S.onboarded = true; LZ.save(); });
   const code = await ev(A, async () => { await LZP.createPair(); return LZP.pairLink().split('pair=')[1]; });
   const okJ = await ev(B, async (c) => LZP.doJoin(decodeURIComponent(c)), code); await sleep(500);
-  await ev(A, () => LZP.pull(true)); await sleep(300); await ev(B, () => LZP.pull(true)); await sleep(300); await ev(A, () => LZP.pull(true)); return okJ;
+  await ev(A, () => LZP.pull(true)); await sleep(300); await ev(B, () => LZP.pull(true)); await sleep(300); await ev(A, () => LZP.pull(true)); return okJ && await bestaetigen(A, B);
 }
 async function start(A) {
   await ev(A, () => LZG2.newGame('koenig')); await sleep(200);
