@@ -258,6 +258,15 @@ async function rateTotal(env, t, kind, limit) {
   const r = await env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM buehne_rate WHERE day = ? AND kind = ?').bind(day, kind).first();
   return !(r && r.n >= limit);
 }
+/* Gesamtzähler je Tag und Art in einer einzigen Zeile (who = '*', 17.12.2026): Prüfen liest genau eine Zeile, Zählen schreibt eine.
+   rateTotal summiert dagegen über alle Absender des Tages – bei jeder Nachricht wüchse das Lesen mit der Zahl der Nutzer. */
+async function allLeft(env, t, kind, limit) {
+  const r = await env.DB.prepare('SELECT n FROM buehne_rate WHERE day = ? AND who = ? AND kind = ?').bind(new Date(t).toISOString().slice(0, 10), '*', kind).first();
+  return !(r && r.n >= limit);
+}
+async function allAdd(env, t, kind) {
+  await env.DB.prepare('INSERT INTO buehne_rate (day, who, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT(day, who, kind) DO UPDATE SET n = n + 1').bind(new Date(t).toISOString().slice(0, 10), '*', kind).run();
+}
 async function buList(env, body, t) {
   const voter = isKey(body.key) ? await keyHash(body.key) : null;
   const sort = ['neu', 'trend', 'woche', 'beste'].includes(body.sort) ? body.sort : 'trend';
@@ -560,8 +569,9 @@ async function handle(req, env, ctx) {
   if (url.pathname === '/msg/send') {
     if (!a.other) return err('no partner', 409, req, env);
     if (typeof body.body !== 'string' || !body.body || body.body.length > MAX_MSG_BODY) return err('input', 400, req, env);
-    if (!(await rateTotal(env, t, 'msg', lim(env, 'MSG_DAY', MSG_DAY)))) return err('later', 429, req, env);
+    if (!(await allLeft(env, t, 'msgall', lim(env, 'MSG_DAY', MSG_DAY)))) return err('later', 429, req, env);
     if (!(await rate(env, req, t, 'msg', lim(env, 'MSG_IP_DAY', MSG_IP_DAY)))) return err('limit', 429, req, env);
+    await allAdd(env, t, 'msgall');
     await env.DB.prepare('INSERT INTO messages (pair_id, to_dev, body, created) VALUES (?, ?, ?, ?)').bind(a.pair.id, a.other, body.body, t).run();
     /* Ablage je Paar begrenzen: nach Anzahl und nach Zeichen, die neuesten bleiben */
     await env.DB.prepare('DELETE FROM messages WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id DESC) AS rn, SUM(LENGTH(body)) OVER (ORDER BY id DESC ROWS UNBOUNDED PRECEDING) AS sz FROM messages WHERE pair_id = ?) WHERE rn > ? OR sz > ?)')
