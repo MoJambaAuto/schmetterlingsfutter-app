@@ -126,7 +126,7 @@ const now = () => Date.now();
    Gezählt wird nur, was durchgelassen wird; abgelehnte Anfragen schreiben nichts. Gegen sehr viele Anfragen von sehr vielen Absendern
    hilft das nicht: Die 100.000 Anfragen am Tag zählt Cloudflare vor dem Dienst. */
 const MSG_IP_DAY = 3000, MSG_DAY = 15000, MAX_PAIR_CHARS = 3 * 1024 * 1024, MATCH_IP_DAY = 400, MAX_DECKS = 40, PUSH_IP_DAY = 60;
-const PER_MIN = { send: 120, match: 30, push: 10, read: 300 };
+const PER_MIN = { send: 120, match: 30, push: 10, read: 300, nauth: 60 }; /* nauth: Fehlversuche ohne gültigen Zugang je Absender (Nachbesserung 3) */
 const perMin = new Map();
 function tooFast(kind, key, t, env) {
   const w = Math.floor(t / 60000), k = kind + '|' + key, e = perMin.get(k);
@@ -507,14 +507,16 @@ async function handle(req, env, ctx) {
     return json({ ok: true }, 200, req, env);
   }
 
-  /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Trennen ist eindeutig. Gibt es das Paar nicht (mehr), ist es gelöscht – 200 mit gone.
-     401 heißt beim Trennen nur noch: Paar besteht, Zugang passt nicht. Vorher war beides 401, die App musste raten. */
-  if (url.pathname === '/pair/leave' && isPair(body.pair)) {
-    const ex = await env.DB.prepare('SELECT id FROM pairs WHERE id = ?').bind(body.pair).first();
-    if (!ex) return json({ ok: true, gone: true }, 200, req, env);
-  }
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Ohne gültigen Zugang antwortet der Dienst überall gleich (401 auth) – auch beim
+     Trennen. Nachbesserung 2 hatte dort „Paar weg“ (200 gone) von „Zugang falsch“ (401) unterschieden; daran ließ sich ohne Zugang erkennen,
+     welche Paar-Kennungen vergeben sind. Wiederholte Fehlversuche je Absender (Prüfsumme aus Tag und IP) bremst eine Minutenbremse im Speicher
+     (429, wie bei verbundenen Geräten nur dieser Server-Prozess, schreibt nichts). Anfragen mit gültigem Zugang zählen nicht mit – Trennen
+     mit gültigem Zugang bleibt ungebremst. Die App wertet 401 beim Trennen als „Dienst kennt die Verbindung nicht mehr“, nie als „gelöscht“. */
   const a = await auth(env, body);
-  if (!a) return err('auth', 401, req, env);
+  if (!a) {
+    const who = await shortHash(new Date(t).toISOString().slice(0, 10) + '|' + (req.headers.get('CF-Connecting-IP') || 'local') + '|nauth');
+    return tooFast('nauth', who, t, env) ? err('slow', 429, req, env) : err('auth', 401, req, env);
+  }
   if (url.pathname !== '/pair/leave') { /* Trennen nie bremsen */
     const p = url.pathname, kind = p === '/msg/send' ? 'send' : p === '/match/put' || p === '/match/clear' ? 'match' : p.startsWith('/push/') ? 'push' : 'read';
     if (tooFast(kind, a.pair.id + '|' + a.dev, t, env)) return err('slow', 429, req, env);

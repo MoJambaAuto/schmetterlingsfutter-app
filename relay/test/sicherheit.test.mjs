@@ -2,7 +2,8 @@
 // Vorher: npx wrangler d1 migrations apply schmetterlingsfutter --local --config relay/wrangler.jsonc
 //         npx wrangler dev --config relay/wrangler.jsonc --port 8787 --ip 127.0.0.1 --var DEV:1
 // Prüft: Beitritt nur mit Nachweis und nur mit einer App, die erst fragt (3.75.0), neue Kopplung nur zu Einladungen aus einer App, die erst fragt
-// (Nachbesserung 2), bestehende Paare weiter gültig, Trennen eindeutig, Bremsen bei Paar-Anlage, Beitritt und Umzug, keine internen Fehlertexte,
+// (Nachbesserung 2), bestehende Paare weiter gültig, ohne Zugang überall dieselbe Antwort (Nachbesserung 3), Bremsen bei Paar-Anlage, Beitritt
+// und Umzug, keine internen Fehlertexte,
 // CORS nur für erlaubte Adressen. Für „bestehende Paare“ legt der Test ein altes, verbundenes Paar direkt in der lokalen Datenbank an:
 // D1_CMD (Vorgabe: npx wrangler d1 execute schmetterlingsfutter --local, im Ordner relay/ ausführen).
 import { execSync } from 'node:child_process';
@@ -97,17 +98,23 @@ execSync(D1_CMD + ' --command "INSERT INTO pairs (id, created, a_dev, a_tok, b_d
 [s, r] = await post('/pair/join', { pair: lpC, dev: lbC, jt: ljtC, ck: 1 });
 ok(s === 200 && r.token, 'bestehendes Paar mit Nachweis „c…“: dasselbe Handy darf erneut beitreten');
 
-// 5) Trennen eindeutig: 200 = gelöscht oder schon weg, 401 = Paar besteht, Zugang falsch
-[s, r] = await post('/pair/leave', { pair: newPair, dev: devB, token: rnd(16) });
-ok(s === 401, 'Trennen mit falschem Zugang: 401, Paar bleibt');
+// 5) Ohne gültigen Zugang überall dieselbe Antwort (Nachbesserung 3): falscher Zugang, unbekanntes oder schon getrenntes Paar → 401 auth.
+//    Vorher (Nachbesserung 2) hieß „Paar weg“ beim Trennen 200 gone – daran ließ sich ohne Zugang erkennen, welche Kennungen vergeben sind.
+const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+let r401; [s, r401] = await post('/pair/leave', { pair: newPair, dev: devB, token: rnd(16) });
+ok(s === 401 && r401.error === 'auth', 'Trennen mit falschem Zugang: 401, Paar bleibt');
 [s, r] = await post('/msg/pull', { pair: newPair, dev: devN, token: newTok });
 ok(s === 200, '… Paar besteht weiter');
+[s, r] = await post('/pair/leave', { pair: 'ZZZZZZ', dev: devB, token: bTok });
+ok(s === 401 && same(r, r401), 'Trennen eines unbekannten Paars: genau dieselbe Antwort wie bei falschem Zugang');
+[s, r] = await post('/status', { pair: 'ZZZZZZ', dev: devB, token: bTok });
+ok(s === 401 && same(r, r401), 'Abfrage eines unbekannten Paars: dieselbe Antwort');
 [s, r] = await post('/pair/leave', { pair: newPair, dev: devB, token: bTok });
-ok(s === 200 && r.ok === true && !r.gone, 'Trennen mit richtigem Zugang: gelöscht');
+ok(s === 200 && r.ok === true && !('gone' in r), 'Trennen mit richtigem Zugang: gelöscht');
 [s, r] = await post('/pair/leave', { pair: newPair, dev: devN, token: newTok });
-ok(s === 200 && r.ok === true && r.gone === true, 'zweites Trennen (Schatz war schneller): 200, schon weg');
+ok(s === 401 && same(r, r401), 'zweites Trennen (Schatz war schneller): kein Erfolg, dieselbe Antwort wie bei falschem Zugang');
 [s, r] = await post('/msg/pull', { pair: newPair, dev: devN, token: newTok });
-ok(s === 401, 'danach: Abholen 401 (die App zeigt „getrennt“)');
+ok(s === 401 && same(r, r401), 'danach: Abholen 401 (die App zeigt „getrennt“)');
 
 // 6) Bremsen je Absender
 const me = ip();

@@ -1,12 +1,13 @@
 // Mengenbremsen (17.12.2026, Fachprüfung B2) gegen den lokalen Dienst mit herabgesetzten Grenzen:
 //   cd relay && npx wrangler d1 migrations apply schmetterlingsfutter --local
 //   npx wrangler dev --port 8787 --ip 127.0.0.1 --var DEV:1 --var LIM_MSG_IP_DAY:6 --var LIM_MSG_DAY:10 --var LIM_MAX_PAIR_CHARS:20000 \
-//     --var LIM_MAX_DECKS:3 --var LIM_MATCH_IP_DAY:8 --var LIM_PUSH_IP_DAY:2 --var LIM_PER_MIN_read:15
+//     --var LIM_MAX_DECKS:3 --var LIM_MATCH_IP_DAY:8 --var LIM_PUSH_IP_DAY:2 --var LIM_PER_MIN_read:15 --var LIM_PER_MIN_nauth:5
 //   node relay/test/bremsen.test.mjs [http://localhost:8787]
 // Zähler leeren (sonst greifen die Tagesgrenzen beim zweiten Lauf sofort):
 //   npx wrangler d1 execute schmetterlingsfutter --local --command "DELETE FROM buehne_rate"
 // Prüft: Nachrichten je Absender und insgesamt je Tag, Ablage je Paar nach Zeichen (älteste fallen raus), Decks je Gerät,
-// Aufräumen alter Tages-Decks, Abgleich je Absender, Mitteilungs-Abo (gleiche Adresse schreibt nicht), Minutenbremse, Trennen nie gebremst.
+// Aufräumen alter Tages-Decks, Abgleich je Absender, Mitteilungs-Abo (gleiche Adresse schreibt nicht), Minutenbremse, Trennen nie gebremst,
+// Fehlversuche ohne gültigen Zugang je Absender gebremst (Nachbesserung 3), berechtigte Anfragen derselben Adresse laufen weiter.
 const BASE = process.argv[2] || 'http://localhost:8787';
 const rnd = (n = 16) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => x.toString(16).padStart(2, '0')).join('');
 let ipN = 0; const newIp = () => '10.77.' + Math.floor(Math.random() * 250) + '.' + (++ipN % 250);
@@ -76,6 +77,28 @@ ok(slowAt === 16 && r.error === 'slow', 'Minutenbremse greift beim 16. Abruf (' 
 [s] = await post('/pair/leave', as(C), C.ip);
 ok(s === 200, 'Trennen trotz Minutenbremse möglich');
 [s, r] = await post('/status', as(C), C.ip);
+ok(s === 401, 'danach ist das Paar weg');
+
+// 8) Fehlversuche ohne gültigen Zugang (5 je Absender und Minute): unbekanntes Paar und falscher Zugang zählen gleich, die Antwort verrät nichts.
+//    Berechtigte Anfragen derselben Adresse zählen nicht mit und laufen weiter, Trennen mit gültigem Zugang auch.
+const [D] = await newPair(), X = newIp(), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+const wrong = (i) => (i % 2 ? { pair: 'ZZZZZZ', dev: rnd(), token: rnd(16) } : { pair: D.pair, dev: D.dev, token: rnd(16) });
+let first401 = null, all401same = true; slowAt = 0;
+for (let i = 1; i <= 11 && !slowAt; i++) {
+  [s, r] = await post(i % 3 ? '/pair/leave' : '/status', wrong(i), X);
+  if (s === 429) slowAt = i; else if (s === 401) { if (!first401) first401 = r; else if (!same(r, first401)) all401same = false; } else all401same = false;
+}
+ok(all401same && first401 && first401.error === 'auth', 'Fehlversuche: unbekanntes Paar und falscher Zugang bekommen dieselbe Antwort (401 auth)');
+ok(slowAt >= 6 && r.error === 'slow', 'Fehlversuche je Absender gebremst ab dem 6. in der Minute (' + slowAt + ')');
+const [s1, r1] = await post('/pair/leave', wrong(1), X), [s2, r2] = await post('/pair/leave', wrong(2), X);
+ok(s1 === 429 && s2 === 429 && same(r1, r2), 'gebremst: unbekanntes Paar und falscher Zugang weiter gleich (429 slow)');
+[s, r] = await post('/pair/leave', wrong(1), newIp());
+ok(s === 401, 'andere Adresse: nicht gebremst');
+[s, r] = await post('/status', as(D), X);
+ok(s === 200, 'berechtigte Abfrage von derselben Adresse läuft weiter');
+[s, r] = await post('/pair/leave', as(D), X);
+ok(s === 200 && r.ok === true, 'Trennen mit gültigem Zugang von derselben Adresse klappt');
+[s, r] = await post('/status', as(D), newIp());
 ok(s === 401, 'danach ist das Paar weg');
 
 console.log(fail ? '\n' + fail + ' Prüfung(en) fehlgeschlagen' : '\nAlles grün');
