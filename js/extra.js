@@ -287,7 +287,7 @@
 
   /* ---------- Verdrahtung ---------- */
   const pt = $('btnPoem'); if (pt) pt.onclick = poemSheet;
-  window.LZX = { shareCard, sharePic, poemSheet, feed, theirFood, render, book, falter, pos, SHARE_LINE, APP_URL };
+  window.LZX = { shareCard, sharePic, poemSheet, feed, theirFood, render, book, falter, pos, syncSoon, SHARE_LINE, APP_URL };
   if (bst().lv2 === undefined) { bst().lv2 = level(total()); L.save(); } // beim Umstieg auf Generationen nichts nachfeiern
   render(); watch(); syncSoon();
   setInterval(() => { if (document.visibilityState === 'visible') { watch(); render(); } }, 3000);

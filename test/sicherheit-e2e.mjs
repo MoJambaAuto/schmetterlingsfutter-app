@@ -1,22 +1,40 @@
-// Sicherheits-Update 3.75.0 (Fachprüfung 17.12.2026): zwei Browser-Handys gegen den lokalen Relay, erfundene Paare.
+// Sicherheits-Update 3.75.0 (Fachprüfung und Zweitprüfung 17.12.2026): Browser-Handys gegen den lokalen Relay, erfundene Paare.
+// Dienst: braucht die Änderungen vom 17.12.2026 (Beitritt nur mit ck: 1), Patch im Projektordner schmetterlingsfutter/pruefung-2026-12-17.
 // Vorher: cd relay && npx wrangler d1 migrations apply schmetterlingsfutter --local && npx wrangler dev --port 8787 --ip 127.0.0.1 --var DEV:1
-// Start:  node test/sicherheit-e2e.mjs        APP_ROOT=<Ordner> prüft eine andere Fassung (z. B. die alte zum Vergleich).
-// Prüft:  B9  Kopplungs-Link mit neutralem Text; persönliche Daten erst nach „Ist das dein Schatz?“; „Nein“ trennt;
-//             Spielarten-Frage wird vorher schon beantwortet (ohne Daten).
-//         MV-04 Trennen ohne Netz: Auftrag gemerkt (ohne Geheimnis), online nachgeholt – per online-Ereignis und beim Neustart.
+//         Zähler leeren (lokal höchstens 20 neue Paare je Tag): npx wrangler d1 execute schmetterlingsfutter --local --command "DELETE FROM buehne_rate"
+// Start:  node test/sicherheit-e2e.mjs        APP_ROOT=<Ordner> prüft eine andere Fassung. OLD_ROOT=<Ordner> = alte App für die Mischpaare
+//         (ohne Angabe: 3.74.1 aus dem Repo, git archive c497063). Die alte App läuft unter /old/ auf demselben Server.
+// Prüft:  B9  Kopplungs-Link neutral; beide Handys fragen „Ist das dein Schatz?“ (Text je nach Rolle) und teilen erst danach Daten,
+//             Geburtstag, Vorlieben, Pronomen, Futterstand; „Nein“ auf jeder Seite trennt; weggetippte Frage über die Startseite;
+//             alte App darf nicht mehr beitreten (Dienst verlangt das Update), alte App als Einladende, offener Code aus der alten App;
+//             bestehende Paare nach dem Update ohne Frage (auch wenn nur einer aktualisiert); Spielarten-Frage vorher beantwortet;
+//             schon benutzter Code sagt, was zu tun ist.
+//         MV-04 Trennen ohne Netz: Auftrag gemerkt (ohne Geheimnis), Hinweis auf der Startseite, online nachgeholt (online-Ereignis, Neustart);
+//             Dienst gestört (503): gemerkt; Speicher voll: Verbindung bleibt + ehrliche Meldung; „Alles löschen“ legt den Auftrag danach ab.
 //         B5  Spielstände mit HTML, fremder Spielart oder Kennung werden verworfen; ein echter Spielstand kommt weiter an.
-import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path';
+import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdtemp } from 'node:fs/promises'; import path from 'node:path';
+import os from 'node:os'; import { execSync } from 'node:child_process';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = process.env.APP_ROOT || path.resolve(import.meta.dirname, '..'), PORT = +(process.env.PORT || 8010), RELAY = 'http://localhost:8787';
+let OLD_ROOT = process.env.OLD_ROOT;
+if (!OLD_ROOT) { OLD_ROOT = await mkdtemp(path.join(os.tmpdir(), 'sf-alt-')); execSync('git -C "' + path.resolve(import.meta.dirname, '..') + '" archive c497063 | tar -x -C "' + OLD_ROOT + '"'); }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
-const srv = http.createServer(async (q, r) => { try { let f = decodeURIComponent(q.url.split('?')[0]); if (f === '/') f = '/index.html'; const d = await readFile(path.join(ROOT, f)); r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); } catch (e) { r.writeHead(404); r.end(); } }).listen(PORT);
+const srv = http.createServer(async (q, r) => {
+  try {
+    let f = decodeURIComponent(q.url.split('?')[0]), base = ROOT;
+    if (f.startsWith('/old/')) { base = OLD_ROOT; f = f.slice(4); }
+    if (f === '/') f = '/index.html';
+    const d = await readFile(path.join(base, path.normalize(f)));
+    r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d);
+  } catch (e) { r.writeHead(404); r.end(); }
+}).listen(PORT);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fail = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fail++; };
 const errors = [];
 const browser = await chromium.launch();
 
-/* Handy mit fertig eingerichteter App (keine Einführung, kein „Neu“-Fenster). host: localhost oder 127.0.0.1 = getrennte Speicher */
-async function phone(name, host, seed, query) {
+/* Handy mit fertig eingerichteter App (keine Einführung, kein „Neu“-Fenster). Jeder Kontext hat seinen eigenen Speicher. */
+async function phone(name, host, seed, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', isMobile: true });
   const page = await ctx.newPage();
   await page.addInitScript((s) => { if (!localStorage.getItem('luzifer.v2')) localStorage.setItem('luzifer.v2', JSON.stringify(s));
@@ -24,96 +42,249 @@ async function phone(name, host, seed, query) {
   Object.assign({ v: 2, onboarded: true, seenVersion: '9.9.9', g2help: { koenig: 1, wuerfel: 1, raupe: 1 } }, seed));
   page.on('pageerror', (e) => errors.push(name + ': ' + e.message));
   page.on('dialog', (d) => { errors.push(name + ' Dialog: ' + d.message()); d.dismiss(); });
-  await page.goto('http://' + host + ':' + PORT + '/index.html' + (query || ''));
-  await page.waitForFunction(() => window.LZP && window.LZG2 && window.LZ, null, { timeout: 15000 });
-  return { name, ctx, page };
+  const P = { name, host, ctx, page };
+  await open(P, o.old, o.query);
+  return P;
+}
+async function open(p, old, query) {
+  await p.page.goto('http://' + p.host + ':' + PORT + (old ? '/old' : '') + '/index.html' + (query || ''));
+  await p.page.waitForFunction(() => window.LZP && window.LZG2 && window.LZ, null, { timeout: 15000 });
 }
 const ev = (p, fn, arg) => p.page.evaluate(fn, arg);
 const sheetText = (p) => ev(p, () => { const m = document.getElementById('modal'); return m && m.classList.contains('open') ? document.getElementById('sheet').innerText : ''; });
 const click = (p, sel) => ev(p, (s) => { const b = document.querySelector(s); if (b) b.click(); return !!b; }, sel);
 const state = (p) => ev(p, () => JSON.parse(localStorage.getItem('luzifer.v2') || '{}'));
+const toasts = (p) => ev(p, () => window.__toasts.join(' | '));
 const pull = async (p) => { await ev(p, () => LZP.pull(true)); await sleep(350); };
+async function until(f, ms = 4000) { const t = Date.now(); for (;;) { const v = await f(); if (v || Date.now() - t > ms) return v; await sleep(150); } }
+const asked = (p) => until(async () => /Ist das dein Schatz\?/.test(await sheetText(p)) && sheetText(p), 3000);
 const relayStatus = async (part, dev) => (await fetch(RELAY + '/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pair: part.pair, dev, token: part.token }) })).status;
 const devOf = (p) => ev(p, () => LZP.devId());
-async function code(A) { return ev(A, async () => { await LZP.createPair(); return decodeURIComponent(LZP.pairLink().split('pair=')[1]); }); }
+async function code(X) { return ev(X, async () => { await LZP.createPair(); return decodeURIComponent(LZP.pairLink().split('pair=')[1]); }); }
+/* Koppeln und – wo die App fragt – auf beiden Seiten bestätigen */
+async function pairUp(X, Y) {
+  const c = await code(X);
+  await ev(Y, (k) => LZP.doJoin(k), c); await sleep(600);
+  await pull(X); await sleep(400); await pull(Y); await sleep(500);
+  for (const Z of [X, Y]) if (await asked(Z)) { await click(Z, '#sheet [data-yes]'); await sleep(900); }
+  await pull(X); await pull(Y); await sleep(300);
+}
+const noData = (s) => !s.anniversary && !s.partnerBirthday && !(s.partnerLikes || []).length;
 
-/* ---------- B9: Kopplungs-Link ---------- */
-const A = await phone('A', 'localhost', { sender: 'Alex', receiver: 'Bea', emojiS: '🐰', emojiR: '🌸' });
+/* ---------- B9: neu ↔ neu, beide bestätigen ---------- */
+const A = await phone('A', 'localhost', { sender: 'Alex', receiver: 'Bea', emojiS: '🐰', emojiR: '🌸', myBirthday: '1990-02-02', myLikes: ['kochen', 'kaffee'] });
 const c1 = await code(A);
-const B = await phone('B', '127.0.0.1', { sender: 'Bea', receiver: 'Alex', anniversary: '2020-05-17', myBirthday: '1991-03-03' }, '?pair=' + encodeURIComponent(c1));
+ok((await state(A)).partner.check === 1, 'wer den Code erzeugt, muss später auch bestätigen');
+const B = await phone('B', '127.0.0.1', { sender: 'Bea', receiver: 'Alex', anniversary: '2020-05-17', myBirthday: '1991-03-03', myLikes: ['sport'] }, { query: '?pair=' + encodeURIComponent(c1) });
 await sleep(900);
 const offer = await sheetText(B);
 ok(/Verbindungs-Code geöffnet/.test(offer) && /Verbinde nur, wenn ihn Alex/.test(offer), 'Link-Angebot neutral: „Verbinde nur, wenn ihn Alex dir geschickt hat“');
-ok(!/hat dir einen Verbindungs-Code geschickt/.test(offer), 'Link-Angebot behauptet nicht mehr, der Code komme vom Schatz');
 await click(B, '#sheet [data-ok]'); await sleep(1200);
 ok((await state(B)).partner && (await state(B)).partner.check === 1, 'nach dem Beitritt: Bestätigung offen');
-await pull(A); await sleep(600);
+await pull(A);
 let sa = await state(A);
-ok(sa.partner && sa.partner.name === 'Bea', 'A kennt den Namen (Hallo beim Beitritt)');
-ok(!sa.anniversary, 'A hat B\'s Jahrestag noch NICHT bekommen');
-await pull(B); await sleep(700);
+ok(sa.partner.name === 'Bea' && noData(sa), 'A kennt nur den Namen, nichts von B übernommen');
+let qa = await asked(A);
+ok(qa && /Verbunden mit Bea/.test(qa) && /wenn dein Schatz den Code gerade geöffnet hat/.test(qa), 'A (hat den Code verschickt) wird gefragt, Text passend zur Rolle');
+ok(await ev(A, () => LZP.send({ t: 'hello', name: 'Alex', reply: true, food: 5 }).then(() => 'raus', (e) => e.code)) === 'check', 'vor dem Ja: Futterstand wird zurückgehalten');
+await pull(B);
 let sb = await state(B);
-const ask = await sheetText(B);
-ok(/Ist das dein Schatz\?/.test(ask) && /Verbunden mit Alex/.test(ask), 'B fragt nach dem ersten Hallo: „Ist das dein Schatz?“ mit dem Namen');
-ok(sb.partner.held && sb.partner.held.name === 'Alex' && sb.receiver === 'Alex', 'Angaben von A nur vorgemerkt');
-await ev(B, () => window.LZP.announce()); await sleep(400); /* Hallo mit Pronomen – darf jetzt nur ohne Pronomen und Daten raus */
+const h = sb.partner.held || {};
+ok(h.name === 'Alex' && !h.dates && !h.likes && !('pron' in h) && !('food' in h), 'Antwort von A trägt nur Namen und Spielarten (keine Daten, Vorlieben, Pronomen)');
+let qb = await asked(B);
+ok(qb && /Verbunden mit Alex/.test(qb) && /wenn der Code von deinem Schatz kommt/.test(qb), 'B (hat den Code geöffnet) wird gefragt, Text passend zur Rolle');
+/* Frage weggetippt: Startseite bietet sie wieder an */
+await ev(A, () => { LZ.closeSheet(); LZP.renderAll(); });
+const card = await ev(A, () => { const c = document.getElementById('partnerCard'); return c ? c.innerText : ''; });
+ok(/Fast verbunden – ist Bea dein Schatz\?/.test(card), 'Startseite: „Fast verbunden – ist Bea dein Schatz?“');
+await click(A, '#partnerCard [data-confirm]');
+ok(!!(await asked(A)), '„Bestätigen“ öffnet die Frage wieder');
+await ev(B, () => window.LZP.announce()); await sleep(400); /* Hallo mit Pronomen – darf vor der Bestätigung nur ohne Pronomen und Daten raus */
 await pull(A); sa = await state(A);
-ok(!sa.anniversary && !(sa.dates && Object.keys(sa.dates).length && sa.dates.bd), 'auch spätere Hallos vor der Bestätigung tragen keine Daten');
+ok(noData(sa) && !sa.partner.held.dates && !('pron' in sa.partner.held), 'auch spätere Hallos vor der Bestätigung tragen keine Daten');
 /* Spielarten-Frage (Königsflug-Start) wird auch vor der Bestätigung beantwortet – ohne Daten */
 await ev(A, () => { delete LZP.P().partner.g2k; LZ.save(); LZG2.askKinds(); }); await sleep(400); await pull(B); await sleep(500); await pull(A);
 sa = await state(A);
-ok(Array.isArray(sa.partner.g2k) && sa.partner.g2k.includes('koenig') && !sa.anniversary, 'Spielarten-Frage vor der Bestätigung beantwortet, ohne Daten');
+ok(Array.isArray(sa.partner.g2k) && sa.partner.g2k.includes('koenig') && noData(sa), 'Spielarten-Frage vor der Bestätigung beantwortet, ohne Daten');
+/* B bestätigt zuerst: B teilt, A übernimmt noch nichts und teilt selbst noch nichts */
 await click(B, '#sheet [data-yes]'); await sleep(1200);
 sb = await state(B);
-ok(!sb.partner.check && !sb.partner.held, 'nach „Ja“: Bestätigung erledigt');
-await pull(A); await sleep(500); sa = await state(A);
-ok(sa.anniversary === '2020-05-17', 'nach „Ja“ bekommt A den Jahrestag (' + sa.anniversary + ')');
+ok(!sb.partner.check && !sb.partner.held, 'B: nach „Ja“ Bestätigung erledigt');
+await pull(A); sa = await state(A);
+ok(sa.partner.check === 1 && noData(sa), 'A hat noch nicht bestätigt: nichts von B übernommen');
+await pull(B); sb = await state(B);
+ok(!sb.partnerBirthday && !(sb.partnerLikes || []).length, 'B bekommt von A nichts, solange A nicht bestätigt hat');
+/* schon benutzter Code: Hinweis, was zu tun ist */
+const Z = await phone('Z', 'localhost', { sender: 'Zoe', receiver: 'Alex' });
+await ev(Z, (k) => LZP.doJoin(k), c1); await sleep(400);
+ok(/schon mit einem anderen Gerät verbunden.*neuen schicken/.test(await toasts(Z)), 'schon benutzter Code: „… sollte dein Schatz trennen und dir einen neuen schicken“');
+await Z.ctx.close();
+/* A bestätigt: beide Seiten übernehmen */
+await click(A, '#sheet [data-yes]'); await sleep(1200);
+sa = await state(A);
+ok(!sa.partner.check && sa.anniversary === '2020-05-17' && sa.partnerBirthday === '1991-03-03' && (sa.partnerLikes || []).includes('sport'), 'A nach „Ja“: Jahrestag, Geburtstag und Vorlieben von B übernommen');
+await pull(B); sb = await state(B);
+ok(sb.partnerBirthday === '1990-02-02' && (sb.partnerLikes || []).join() === 'kochen,kaffee', 'B bekommt erst jetzt Geburtstag und Vorlieben von A');
 
-/* „Nein, trennen“ */
-const C = await phone('C', 'localhost', { sender: 'Chris', receiver: 'Dana' }, '');
-await ev(C, () => { localStorage.setItem('luzifer.v2', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('luzifer.v2')), {}))); });
-/* C und A teilen sich localhost: C braucht einen eigenen Speicher → eigener Kontext reicht, Port gleich ist egal */
+/* ---------- B9: „Nein“ auf der Seite, die den Code verschickt hat ---------- */
+const C = await phone('C', 'localhost', { sender: 'Chris', receiver: 'Dana', myBirthday: '1985-05-05' });
 const c2 = await code(C);
-const D = await phone('D', '127.0.0.1', { sender: 'Dana', receiver: 'Chris', anniversary: '2019-01-01' }, '');
-await ev(D, (c) => LZP.doJoin(c), c2); await sleep(600);
-await pull(C); await sleep(500); await pull(D); await sleep(700);
-ok(/Ist das dein Schatz\?/.test(await sheetText(D)), 'D wird gefragt');
-await click(D, '#sheet [data-no]'); await sleep(1200);
-ok(!(await state(D)).partner, '„Nein, trennen“: D ist getrennt');
-const cpart = (await state(C)).partner;
-ok(await relayStatus(cpart, await devOf(C)) === 401, 'beim Dienst gelöscht');
-ok(!(await state(C)).anniversary, 'C hat D\'s Daten nie bekommen');
+const D = await phone('D', '127.0.0.1', { sender: 'Dana', receiver: 'Chris', anniversary: '2019-01-01' });
+await ev(D, (k) => LZP.doJoin(k), c2); await sleep(600);
+await pull(C); await pull(D);
+if (await asked(D)) { await click(D, '#sheet [data-yes]'); await sleep(1000); } /* D vertraut dem Code */
+await pull(C);
+ok(!!(await asked(C)), 'C wird gefragt');
+const cpart = (await state(C)).partner, cdev = await devOf(C);
+await click(C, '#sheet [data-no]'); await sleep(1200);
+ok(!(await state(C)).partner && !JSON.stringify(await state(C)).includes('2019-01-01'), 'C sagt „Nein“: getrennt, Vorgemerktes von D verworfen');
+ok(await relayStatus(cpart, cdev) === 401, 'beim Dienst gelöscht');
+await pull(D);
+const sd = await state(D);
+ok(!sd.partner && !sd.partnerBirthday, 'D merkt die Trennung und hat von C nie etwas bekommen');
+
+/* ---------- B9: „Nein“ auf der Seite, die den Code geöffnet hat ---------- */
+const E = await phone('E', 'localhost', { sender: 'Eda', receiver: 'Fil', myBirthday: '1986-06-06' });
+const c3 = await code(E);
+const F = await phone('F', '127.0.0.1', { sender: 'Fil', receiver: 'Eda', anniversary: '2013-03-13' });
+await ev(F, (k) => LZP.doJoin(k), c3); await sleep(600);
+await pull(E); await pull(F);
+ok(!!(await asked(F)), 'F wird gefragt');
+const epart = (await state(E)).partner;
+await click(F, '#sheet [data-no]'); await sleep(1200);
+ok(!(await state(F)).partner, '„Nein, trennen“: F ist getrennt');
+ok(await relayStatus(epart, await devOf(E)) === 401, 'beim Dienst gelöscht');
+await pull(E);
+ok(!(await state(E)).partner && noData(await state(E)) && !(await state(F)).partnerBirthday, 'keiner hat Daten des anderen bekommen');
+for (const X of [C, D, E, F, Z]) await X.ctx.close().catch(() => {});
+
+/* ---------- Mischpaar: neue App verschickt den Code, alte App öffnet ihn → Dienst verlangt das Update ---------- */
+const N1 = await phone('N1 neu', 'localhost', { sender: 'Ina', receiver: 'Jo', myBirthday: '1988-08-08', myLikes: ['kochen'] });
+const O1 = await phone('O1 alt', '127.0.0.1', { sender: 'Jo', receiver: 'Ina', anniversary: '2018-03-03' }, { old: true });
+ok(await ev(O1, () => LZ.S && !window.LZP.leaveRemember), 'alte App (3.74.1) läuft unter /old/');
+const c5 = await code(N1);
+await ev(O1, (k) => LZP.doJoin(k), c5); await sleep(700);
+ok(!(await state(O1)).partner && /aktualisiere zuerst deine App/.test(await toasts(O1)), 'alte App darf nicht beitreten: „Bitte aktualisiere zuerst deine App …“');
+await pull(N1);
+ok(!(await state(N1)).partner.joined && noData(await state(N1)), 'neue App wartet weiter, hat nichts bekommen');
+/* … nach dem Update klappt es mit Frage auf beiden Seiten */
+await open(O1); await ev(O1, (k) => LZP.doJoin(k), c5); await sleep(700);
+await pull(N1); await pull(O1);
+ok(!!(await asked(N1)) && !!(await asked(O1)) && noData(await state(N1)) && !(await state(O1)).partnerBirthday, 'nach dem Update: beide werden gefragt, vorher nichts geteilt');
+
+/* ---------- Mischpaar: alte App verschickt den Code, neue App öffnet ihn ---------- */
+const O2 = await phone('O2 alt', 'localhost', { sender: 'Kim', receiver: 'Lou', anniversary: '2015-01-15', myBirthday: '1980-01-01' }, { old: true });
+const N2 = await phone('N2 neu', '127.0.0.1', { sender: 'Lou', receiver: 'Kim', myBirthday: '1982-02-02' });
+const c6 = await code(O2);
+await ev(N2, (k) => LZP.doJoin(k), c6); await sleep(700);
+await pull(O2); await sleep(300); await pull(N2);
+const qn2 = await asked(N2);
+ok(qn2 && /Verbunden mit Kim/.test(qn2) && noData(await state(N2)), 'neue App fragt, Angaben der alten nur vorgemerkt');
+ok(!(await state(O2)).partnerBirthday, 'alte App bekommt vor dem Ja nichts');
+await click(N2, '#sheet [data-yes]'); await sleep(1200);
+const sn2 = await state(N2);
+ok(sn2.anniversary === '2015-01-15' && sn2.partnerBirthday === '1980-01-01', 'nach „Ja“: Jahrestag und Geburtstag der alten übernommen');
+await pull(O2);
+ok((await state(O2)).partnerBirthday === '1982-02-02', 'alte App bekommt danach den Geburtstag');
+
+/* ---------- Code noch mit der alten App erzeugt, dann Update: auch dieser Code fragt erst ---------- */
+const O5 = await phone('O5', 'localhost', { sender: 'Pia', receiver: 'Ole', myBirthday: '1984-04-04' }, { old: true });
+const c8 = await code(O5);
+ok((await state(O5)).partner.check === undefined, 'alte App: Code ohne Bestätigung erzeugt');
+await open(O5);
+ok((await state(O5)).partner.check === 1, 'nach dem Update: offener Code verlangt die Bestätigung');
+const N5 = await phone('N5', '127.0.0.1', { sender: 'Ole', receiver: 'Pia', anniversary: '2012-12-12' });
+await ev(N5, (k) => LZP.doJoin(k), c8); await sleep(600); await pull(O5); await pull(N5);
+ok(!!(await asked(O5)) && !(await state(N5)).partnerBirthday && noData(await state(O5)), 'beide werden gefragt, vorher nichts geteilt');
+
+/* ---------- Bestehendes Paar (alte App auf beiden Handys), dann Update ---------- */
+const O3 = await phone('O3', 'localhost', { sender: 'Max', receiver: 'Nia' }, { old: true });
+const O4 = await phone('O4', '127.0.0.1', { sender: 'Nia', receiver: 'Max', anniversary: '2014-04-04' });
+const c7 = await code(O3);
+await ev(O4, (k) => LZP.doJoin(k), c7); await sleep(700); await pull(O3); await pull(O4);
+if (await asked(O4)) { await click(O4, '#sheet [data-yes]'); await sleep(900); }
+await open(O4, true); await sleep(300); await pull(O3); await pull(O4); await pull(O3); /* O4 zurück auf die alte App: jetzt ein altes Paar */
+await ev(O4, () => LZP.send({ t: 'msg', text: 'Hallo von alt' })); await sleep(300); await pull(O3);
+ok((await state(O3)).anniversary === '2014-04-04' && JSON.stringify(await state(O3)).includes('Hallo von alt'), 'altes Paar verbunden und abgeglichen');
+await open(O3); await open(O4); await sleep(600); await pull(O3); await pull(O4);
+ok(!/Ist das dein Schatz/.test((await sheetText(O3)) + (await sheetText(O4))) && !(await state(O3)).partner.check && !(await state(O4)).partner.check, 'nach dem Update: keine Frage (nur „Neu in 3.75.0“), Paar bleibt wie es ist');
+ok(!/Fast verbunden/.test(await ev(O3, () => document.getElementById('partnerCard').innerText)), 'Startseite zeigt die normale Verbindung');
+const r7 = await ev(O3, () => { LZ.S.myBirthday = '1979-09-09'; LZ.save(); return LZP.send({ t: 'hello', name: LZ.S.sender, dates: LZD.payload() }).then(() => 'raus', (e) => e.code || e.message); });
+await ev(O3, () => LZP.send({ t: 'msg', text: 'Hallo nach dem Update' })); await sleep(300); await pull(O4);
+const so4 = await state(O4);
+ok(r7 === 'raus' && so4.partnerBirthday === '1979-09-09' && JSON.stringify(so4).includes('Hallo nach dem Update'), 'Daten und Botschaften laufen nach dem Update weiter');
+/* nur einer aktualisiert: neu ↔ alt im bestehenden Paar */
+await open(O4, true); await sleep(300);
+await ev(O4, () => LZP.send({ t: 'msg', text: 'Gruß von der alten App' })); await sleep(300); await pull(O3);
+await ev(O3, () => LZP.send({ t: 'msg', text: 'Gruß von der neuen App' })); await sleep(300); await pull(O4);
+ok(JSON.stringify(await state(O3)).includes('Gruß von der alten App') && JSON.stringify(await state(O4)).includes('Gruß von der neuen App'), 'bestehendes Paar, nur einer aktualisiert: Botschaften laufen in beide Richtungen');
+for (const X of [N1, O1, O2, N2, O3, O4, O5, N5]) await X.ctx.close().catch(() => {});
 
 /* ---------- MV-04: Trennen ohne Netz ---------- */
 const bpart = (await state(B)).partner, bdev = await devOf(B);
 await B.ctx.setOffline(true); await sleep(200);
-await ev(B, () => LZP.leavePair()); await sleep(500);
+ok(await ev(B, () => LZP.leavePair().then((r) => r.state)) === 'later', 'offline getrennt: „später“');
 const q = await ev(B, () => JSON.parse(localStorage.getItem('sf.leave') || '[]'));
-ok(q.length === 1 && q[0].pair === bpart.pair && q[0].token === bpart.token && !('secret' in q[0]), 'offline getrennt: Löschauftrag gemerkt (ohne Geheimnis)');
-ok((await ev(B, () => window.__toasts.join(' | '))).includes('sobald du wieder online bist'), 'ehrlicher Hinweis „sobald du wieder online bist“');
+ok(q.length === 1 && q[0].pair === bpart.pair && q[0].token === bpart.token && !('secret' in q[0]), 'Löschauftrag gemerkt (ohne Geheimnis)');
+ok((await toasts(B)).includes('sobald du wieder online bist'), 'ehrlicher Hinweis „sobald du wieder online bist“');
+ok(await ev(B, () => !!document.querySelector('#partnerCard [data-leavewait]')), 'Startseite: „Das Trennen wird beim Dienst noch nachgeholt“');
 ok(await relayStatus(bpart, bdev) === 200, 'Dienst kennt das Paar noch (vorher wäre es hier liegen geblieben)');
 await B.ctx.setOffline(false); await ev(B, () => window.dispatchEvent(new Event('online'))); await sleep(1500);
-ok((await ev(B, () => localStorage.getItem('sf.leave'))) === null, 'wieder online: Auftrag erledigt');
-ok(await relayStatus(bpart, bdev) === 401, 'beim Dienst gelöscht');
-await pull(A); await sleep(300);
+ok((await ev(B, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(bpart, bdev) === 401, 'wieder online: beim Dienst gelöscht');
+ok(await ev(B, () => !document.querySelector('[data-leavewait]')), 'Hinweis verschwindet');
+await pull(A);
 ok(!(await state(A)).partner, 'A merkt die Trennung');
 
+/* Dienst gestört (503) */
+const T = await phone('T', 'localhost', { sender: 'Tom', receiver: 'Uma' }), U = await phone('U', '127.0.0.1', { sender: 'Uma', receiver: 'Tom' });
+await pairUp(T, U);
+const tpart = (await state(T)).partner, tdev = await devOf(T);
+await T.ctx.route('**/pair/leave', (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '{"error":"busy"}' }));
+ok(await ev(T, () => LZP.leavePair().then((r) => r.state)) === 'later' && (await toasts(T)).includes('sobald er wieder erreichbar ist'), 'Dienst gestört: gemerkt, Hinweis „sobald er wieder erreichbar ist“');
+await T.ctx.unroute('**/pair/leave'); await ev(T, () => window.dispatchEvent(new Event('online'))); await sleep(1200);
+ok((await ev(T, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(tpart, tdev) === 401, 'später nachgeholt');
+
+/* Speicher voll und offline: nicht still trennen */
+const V = await phone('V', 'localhost', { sender: 'Vic', receiver: 'Wim' }), W = await phone('W', '127.0.0.1', { sender: 'Wim', receiver: 'Vic' });
+await pairUp(V, W);
+const vpart = (await state(V)).partner, vdev = await devOf(V);
+await ev(V, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'sf.leave') throw new DOMException('voll', 'QuotaExceededError'); return set.call(this, k, v); }; });
+await V.ctx.setOffline(true); await sleep(200);
+ok(await ev(V, () => LZP.leavePair().then((r) => r.state)) === 'lost', 'Speicher voll, offline: Ergebnis „nicht geklappt“');
+ok(!!(await state(V)).partner && (await toasts(V)).includes('Trennen hat nicht geklappt'), 'Verbindung bleibt, ehrliche Meldung');
+ok(await relayStatus(vpart, vdev) === 200, 'Dienst unverändert');
+await V.ctx.setOffline(false); await sleep(200);
+ok(await ev(V, () => LZP.leavePair().then((r) => r.state)) === 'ok' && !(await state(V)).partner && await relayStatus(vpart, vdev) === 401, 'mit Netz: direkt beim Dienst gelöscht, auch ohne Speicher');
+await pull(W); ok(!(await state(W)).partner, 'W merkt die Trennung');
+
+/* „Alles löschen“ ohne Dienst und mit vollem Speicher: Auftrag wird nach dem Löschen abgelegt und nachgeholt */
+const R = await phone('R', 'localhost', { sender: 'Rio', receiver: 'Sam' }), S = await phone('S', '127.0.0.1', { sender: 'Sam', receiver: 'Rio' });
+await pairUp(R, S);
+const rpart = (await state(R)).partner, rdev = await devOf(R);
+await R.ctx.route('**/pair/leave', (r) => r.abort());
+await ev(R, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'sf.leave' && localStorage.getItem('luzifer.v2')) throw new DOMException('voll', 'QuotaExceededError'); return set.call(this, k, v); }; });
+await click(R, '#btnReset'); await sleep(300);
+await Promise.all([R.page.waitForEvent('load', { timeout: 15000 }), click(R, '#sheet [data-ok]')]);
+await R.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(800);
+const rq = await ev(R, () => JSON.parse(localStorage.getItem('sf.leave') || '[]'));
+ok(rq.length === 1 && rq[0].pair === rpart.pair && !(await state(R)).partner, '„Alles löschen“: Auftrag danach abgelegt, Paar hier weg');
+ok(await ev(R, () => !!document.querySelector('#partnerCard [data-leavewait]')), 'Startseite zeigt: wird nachgeholt');
+await R.ctx.unroute('**/pair/leave'); await ev(R, () => window.dispatchEvent(new Event('online'))); await sleep(1200);
+ok((await ev(R, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(rpart, rdev) === 401, 'nachgeholt, beim Dienst gelöscht');
+
 /* Neustart statt online-Ereignis */
-const E = await phone('E', 'localhost', { sender: 'Eli', receiver: 'Fin' }, '');
-const c3 = await code(E);
-const F = await phone('F', '127.0.0.1', { sender: 'Fin', receiver: 'Eli' }, '');
-await ev(F, (c) => LZP.doJoin(c), c3); await sleep(500);
-const fpart = (await state(F)).partner, fdev = await devOf(F);
-await F.ctx.setOffline(true); await ev(F, () => LZP.leavePair(true)); await sleep(300);
-await F.ctx.setOffline(false); await F.page.reload(); await F.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(1500);
-ok((await ev(F, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(fpart, fdev) === 401, 'nach Neustart nachgeholt');
+const E2 = await phone('E2', 'localhost', { sender: 'Eli', receiver: 'Fin' }), F2 = await phone('F2', '127.0.0.1', { sender: 'Fin', receiver: 'Eli' });
+await pairUp(E2, F2);
+const fpart = (await state(F2)).partner, fdev = await devOf(F2);
+await F2.ctx.setOffline(true); await ev(F2, () => LZP.leavePair(true)); await sleep(300);
+await F2.ctx.setOffline(false); await F2.page.reload(); await F2.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(1500);
+ok((await ev(F2, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(fpart, fdev) === 401, 'nach Neustart nachgeholt');
+for (const X of [T, U, V, W, R, S, E2, F2]) await X.ctx.close().catch(() => {});
 
 /* ---------- B5: Spielstände prüfen ---------- */
-const G = await phone('G', 'localhost', { sender: 'Gil', receiver: 'Hel' }, '');
-const c4 = await code(G);
-const H = await phone('H', '127.0.0.1', { sender: 'Hel', receiver: 'Gil' }, '');
-await ev(H, (c) => LZP.doJoin(c), c4); await sleep(500); await pull(G); await pull(H); await sleep(500);
-await click(H, '#sheet [data-yes]'); await sleep(800); await pull(G);
+const G = await phone('G', 'localhost', { sender: 'Gil', receiver: 'Hel' }), H = await phone('H', '127.0.0.1', { sender: 'Hel', receiver: 'Gil' });
+await pairUp(G, H);
+ok(!(await state(G)).partner.check && !(await state(H)).partner.check, 'G und H haben beide bestätigt');
 const bad = [
   ['HTML in Würfeln', { t: 'spiel', k: 'wuerfel', id: 'sxss1', n: 1, op: 'new', turn: 'b', st: { card: { a: {}, b: {} }, dice: ['"><img src=x onerror="window.__xss=1">', 1, 1, 1, 1], held: [false, false, false, false, false], rolls: 1 } }],
   ['HTML in Zugzahl (Quiz)', { t: 'spiel', k: 'quiz', id: 'sxss2', n: 1, op: 'new', turn: 'b', st: { qs: [0, 1, 2], i: '<img src=x onerror="window.__xss=2">', pts: { a: 0, b: 0 }, last: null } }],
@@ -134,7 +305,7 @@ ok(await ev(H, () => window.__xss === undefined && !document.querySelector('img[
 ok(await ev(H, () => !!document.querySelector('#g2Screen .wf-card')), 'echtes Spiel öffnet und zeigt die Würfelkarte');
 
 await browser.close(); srv.close();
-const errs = errors.filter((e) => !/Failed to fetch|NetworkError|net::ERR_INTERNET_DISCONNECTED|Load failed/i.test(e));
+const errs = errors.filter((e) => !/Failed to fetch|NetworkError|net::ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|Load failed/i.test(e));
 ok(errs.length === 0, 'keine JS-Fehler' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
 console.log(fail ? '\n' + fail + ' Prüfung(en) fehlgeschlagen' : '\nAlles grün');
 process.exit(fail ? 1 : 0);

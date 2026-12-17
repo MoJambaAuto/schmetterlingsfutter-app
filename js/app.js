@@ -711,7 +711,7 @@
     };
     rd.readAsText(f); e.target.value = '';
   });
-  $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => { if (window.LZP) { try { await window.LZP.leavePair(true); } catch (e) {} } try { localStorage.removeItem(STORE_KEY); } catch (e) {} location.reload(); }, true);
+  $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => { let lv = null; if (window.LZP) { try { lv = await window.LZP.leavePair(true); } catch (e) {} } try { localStorage.removeItem(STORE_KEY); } catch (e) {} if (lv && lv.state === 'lost' && window.LZP.leaveRemember) window.LZP.leaveRemember(lv.job); /* 3.75.0: jetzt ist Platz für den Löschauftrag */ location.reload(); }, true);
   $('btnOnboardingAgain').onclick = (e) => { e.preventDefault(); startOnboarding(); };
 
   /* ---------- Onboarding ---------- */
