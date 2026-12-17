@@ -2,7 +2,7 @@
 // Dienst: braucht die Änderungen vom 17.12.2026 (Beitritt nur mit ck: 1), Patch im Projektordner schmetterlingsfutter/pruefung-2026-12-17.
 // Vorher: cd relay && npx wrangler d1 migrations apply schmetterlingsfutter --local && npx wrangler dev --port 8787 --ip 127.0.0.1 --var DEV:1
 //         Zähler leeren (lokal höchstens 20 neue Paare je Tag): npx wrangler d1 execute schmetterlingsfutter --local --command "DELETE FROM buehne_rate"
-// Start:  node test/sicherheit-e2e.mjs        APP_ROOT=<Ordner> prüft eine andere Fassung. OLD_ROOT=<Ordner> = alte App für die Mischpaare
+// Start:  RELAY_DIR=<Ordner relay/> node test/sicherheit-e2e.mjs   APP_ROOT=<Ordner> prüft eine andere Fassung. OLD_ROOT=<Ordner> = alte App für die Mischpaare
 //         (ohne Angabe: 3.74.1 aus dem Repo, git archive c497063). Die alte App läuft unter /old/ auf demselben Server.
 // Prüft:  B9  Kopplungs-Link neutral; beide Handys fragen „Ist das dein Schatz?“ (Text je nach Rolle) und teilen erst danach Daten,
 //             Geburtstag, Vorlieben, Pronomen, Futterstand; „Nein“ auf jeder Seite trennt; weggetippte Frage über die Startseite;
@@ -10,10 +10,15 @@
 //             holt die App von selbst einen neuen Code (Nachbesserung 2); offener Code aus der alten App ebenso; vor dem Ja keine Botschaft und
 //             kein Gleichklang über zwei Handys; bestehende Paare nach dem Update ohne Frage (auch wenn nur einer aktualisiert);
 //             Spielarten-Frage vorher beantwortet; schon benutzter Code sagt, was zu tun ist.
+//         Nachbesserung 3: vor dem eigenen Ja verlässt ein Hallo das Handy nur mit Vorname, Antwort-Kennzeichen und Spielarten;
+//             Lesebestätigungen und Reaktionen gehen erst nach dem eigenen Ja raus (beide Rollen, Neustart dazwischen), bei „Nein“
+//             verwirft die App sie, eine neue Verbindung (als Einladende und als Beitretende) bekommt nichts davon.
 //         MV-04 Trennen ohne Netz: Auftrag gemerkt (ohne Geheimnis), Hinweis auf der Startseite, online nachgeholt (online-Ereignis, Neustart);
-//             Dienst gestört (503) und ungeklärte Ablehnung (403): nicht als gelöscht gemeldet; Schatz war schneller: gelöscht;
+//             Dienst gestört (503) und ungeklärte Ablehnung (403): nicht als gelöscht gemeldet; Schatz war schneller: kein „gelöscht“,
+//             sondern „Der Dienst kennt diese Verbindung nicht mehr“ (Nachbesserung 3, sofort und beim Nachholen);
 //             Speicher voll: Verbindung bleibt + ehrliche Meldung; „Alles löschen“ legt den Auftrag danach ab; Speicher dauerhaft gesperrt:
-//             ehrliche Meldung statt still neu laden, nachgeholt sobald online; danach neu koppeln.
+//             ehrliche Meldung statt still neu laden, nachgeholt sobald online; danach neu koppeln. Nachbesserung 3: verweigert der
+//             Browser das Entfernen, sagt „Alles löschen“ das, statt „gelöscht“ zu melden.
 //         B5  Spielstände mit HTML, fremder Spielart oder Kennung werden verworfen; ein echter Spielstand kommt weiter an.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdtemp } from 'node:fs/promises'; import path from 'node:path';
 import os from 'node:os'; import { execSync } from 'node:child_process';
@@ -32,6 +37,11 @@ const srv = http.createServer(async (q, r) => {
   } catch (e) { r.writeHead(404); r.end(); }
 }).listen(PORT);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Der Dienst lässt je Adresse höchstens 20 neue Paare und 30 Beitritte am Tag zu; alle Test-Handys kommen von derselben Adresse.
+   Mit RELAY_DIR (Ordner relay/ mit der lokalen Datenbank) leert der Test den Zähler zwischen den Abschnitten selbst. */
+const RELAY_DIR = process.env.RELAY_DIR;
+const resetRate = () => { if (RELAY_DIR) execSync((process.env.D1_CMD || 'npx wrangler d1 execute schmetterlingsfutter --local') + ' --command "DELETE FROM buehne_rate"', { cwd: RELAY_DIR, stdio: 'ignore' }); };
+if (!RELAY_DIR) console.log('Hinweis: ohne RELAY_DIR greift nach 20 Kopplungen die Tagesbremse des Dienstes.');
 let fail = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fail++; };
 const errors = [];
 const browser = await chromium.launch();
@@ -177,6 +187,89 @@ await pull(E);
 ok(!(await state(E)).partner && noData(await state(E)) && !(await state(F)).partnerBirthday, 'keiner hat Daten des anderen bekommen');
 for (const X of [C, D, E, F, Z]) await X.ctx.close().catch(() => {});
 
+/* ---------- Nachbesserung 3: vor dem eigenen Ja nur erlaubte Hallo-Felder, Lesebestätigungen und Reaktionen erst danach ---------- */
+resetRate();
+/* Mitschnitt aller Sendungen eines Handys; entschlüsselt wird im Handy selbst (LZP.dec), solange die Verbindung besteht. */
+const sentLog = (X) => { const bs = []; X.ctx.on('request', (q) => { if (q.method() === 'POST' && q.url().endsWith('/msg/send')) { try { bs.push(JSON.parse(q.postData() || '{}').body); } catch (e) {} } }); return bs; };
+const opened = (X, bs) => ev(X, async (list) => { const r = []; for (const b of list) r.push(await LZP.dec(b)); return r; }, bs.splice(0));
+const receiptsIn = (objs) => objs.filter((o) => o && ((Array.isArray(o.seen) && o.seen.length) || (Array.isArray(o.react) && o.react.length)));
+const HELLO_OK = ['at', 't', 'name', 'reply', 'g2ask', 'g2k'];
+/* Gekoppelt, beide gefragt; „first“ bestätigt und schreibt, „late“ (Rolle a = hat den Code verschickt, b = hat ihn geöffnet) noch nicht */
+async function halfConfirmed(tag, roleLate, text) {
+  const K = await phone('K' + tag, 'localhost', { sender: 'Kai', receiver: 'Lia', myBirthday: '1987-07-07', pron: 'er' });
+  const L = await phone('L' + tag, '127.0.0.1', { sender: 'Lia', receiver: 'Kai', myBirthday: '1989-09-09' });
+  const kc = await code(K);
+  await ev(L, (k) => LZP.doJoin(k), kc); await sleep(600);
+  await pull(K); await sleep(300); await pull(L); await sleep(300);
+  const [first, late] = roleLate === 'a' ? [L, K] : [K, L];
+  const log = sentLog(late);
+  await asked(first); await click(first, '#sheet [data-yes]'); await sleep(900);
+  await ev(late, () => LZ.closeSheet());
+  const sent = await ev(first, (t) => LZP.send({ t: 'msg', text: t }).then(() => 'raus', (e) => e.code), text);
+  await pull(late); await sleep(300);
+  const got = await ev(late, (t) => { const m = LZP.P().inbox.find((x) => x.t === 'msg' && x.text === t); if (!m) return null; LZP.react(m, '❤️'); return { sat: !!m.sat, read: !!m.read }; }, text);
+  await sleep(2500); /* flushSeen wartet 1,5 s */
+  return { K, L, first, late, log, sent, got };
+}
+const outFor = async (X, text) => ((await state(X)).outbox || []).find((o) => o.text === text) || {};
+const inFor = async (X, text) => ((await state(X)).inbox || []).find((m) => m.text === text) || {};
+for (const roleLate of ['a', 'b']) {
+  const who = roleLate === 'a' ? 'wer den Code verschickt hat' : 'wer den Code geöffnet hat';
+  const text = 'Liest du das? (' + roleLate + ')';
+  const { K, L, first, late, log, sent, got } = await halfConfirmed('r' + roleLate, roleLate, text);
+  ok(sent === 'raus' && got && got.sat && got.read, who + ', noch ohne eigenes Ja: Botschaft des Gegenübers gelesen und mit ❤️ beantwortet');
+  /* weitere Hallos vor dem Ja: nur erlaubte Felder, auch wenn ein Modul mehr mitgibt */
+  await ev(late, () => { LZP.announce(); return LZP.send({ t: 'hello', name: 'Kai', pron: 'er', likes: ['kochen'], neu: 'irgendwas', re: { t: 'msg', text: 'x' } }).catch(() => {}); }); await sleep(600);
+  ok(await ev(late, () => LZP.send({ t: 'hello', name: 'Kai', seen: [1] }).then(() => 'raus', (e) => e.code)) === 'check' && await ev(late, () => LZP.send({ t: 'hello', name: 'Kai', react: [[1, '❤️']] }).then(() => 'raus', (e) => e.code)) === 'check', who + ': Hallo mit Lesebestätigung oder Reaktion wird vor dem Ja abgewiesen');
+  let objs = await opened(late, log);
+  ok(objs.length >= 1 && objs.every((o) => o && Object.keys(o).every((k) => HELLO_OK.includes(k))), who + ': vor dem Ja nur Vorname, Antwort-Kennzeichen und Spielarten gesendet (' + objs.map((o) => o ? Object.keys(o).join('+') : 'nicht lesbar').join(' | ') + ')');
+  ok(receiptsIn(objs).length === 0, who + ': vor dem Ja weder Lesebestätigung noch Reaktion gesendet');
+  let mi = await inFor(late, text);
+  ok(!mi.acked && mi.reactAcked === false, who + ': Lesebestätigung und Reaktion bleiben offen, nicht als zugestellt vermerkt');
+  await pull(first); let mo = await outFor(first, text);
+  ok(!mo.seen && !mo.react, 'Gegenüber sieht weder „gesehen“ noch ❤️');
+  /* Neustart vor dem Ja: weiterhin nichts */
+  await open(late); await sleep(2500);
+  objs = await opened(late, log);
+  ok(receiptsIn(objs).length === 0 && !!(await asked(late)), who + ': nach Neustart weiterhin nichts gesendet, Frage kommt wieder');
+  await pull(first); mo = await outFor(first, text);
+  ok(!mo.seen && !mo.react, '… Gegenüber sieht weiterhin nichts');
+  /* eigenes Ja: jetzt gehen beide raus */
+  await click(late, '#sheet [data-yes]'); await sleep(2800);
+  objs = await opened(late, log);
+  const rc = receiptsIn(objs);
+  ok(rc.length >= 1 && rc.some((o) => (o.seen || []).length) && rc.some((o) => (o.react || []).some((x) => x[1] === '❤️')), who + ': nach dem eigenen Ja gehen Lesebestätigung und Reaktion raus');
+  mi = await inFor(late, text);
+  ok(mi.acked === true && mi.reactAcked === true, '… und gelten erst jetzt als zugestellt');
+  await pull(first); await sleep(300); mo = await outFor(first, text);
+  ok(mo.seen === true && mo.react === '❤️', 'Gegenüber sieht jetzt „gesehen“ und ❤️');
+  await K.ctx.close().catch(() => {}); await L.ctx.close().catch(() => {});
+}
+/* „Nein“: offene Lesebestätigung und Reaktion verworfen, eine neue Verbindung bekommt nichts davon (als Einladende und als Beitretende) */
+for (const roleLate of ['a', 'b']) {
+  const who = roleLate === 'a' ? 'wer den Code verschickt hat' : 'wer den Code geöffnet hat';
+  const text = 'Nur für dich (' + roleLate + ')';
+  const { K, L, first, late, log, sent, got } = await halfConfirmed('n' + roleLate, roleLate, text);
+  ok(sent === 'raus' && got && got.sat, who + ': Botschaft vor dem eigenen Ja gelesen und beantwortet');
+  ok(receiptsIn(await opened(late, log)).length === 0, '… nichts davon gesendet');
+  if (!(await asked(late))) { await ev(late, () => { LZ.closeSheet(); LZP.renderAll(); }); await click(late, '#partnerCard [data-confirm]'); }
+  ok(!!(await asked(late)), who + ' wird gefragt');
+  await click(late, '#sheet [data-no]'); await sleep(1200);
+  const sl = await state(late);
+  ok(!sl.partner && (sl.inbox || []).every((m) => !m.sat), who + ' sagt „Nein“: getrennt, offene Lesebestätigung und Reaktion verworfen (Verlauf bleibt)');
+  ok(log.length === 0, '… beim „Nein“ ging keine Nachricht mehr raus');
+  await pull(first); const mo = await outFor(first, text);
+  ok(!(await state(first)).partner && !mo.seen && !mo.react, 'Gegenüber ist getrennt und hat weder „gesehen“ noch ❤️ bekommen');
+  /* neue Verbindung mit einem dritten Handy – einmal lädt late ein, einmal tritt late bei */
+  const M = await phone('M' + roleLate, '127.0.0.1', { sender: 'Mia', receiver: 'Kai' });
+  if (roleLate === 'a') await pairUp(late, M); else await pairUp(M, late);
+  await sleep(2500);
+  const objs = await opened(late, log);
+  ok(!!(await state(late)).partner && !(await state(late)).partner.check && receiptsIn(objs).length === 0, 'neue Verbindung (' + (roleLate === 'a' ? 'als Einladende' : 'als Beitretende') + ', beide bestätigt): keine alte Lesebestätigung oder Reaktion gesendet');
+  ok(await ev(late, () => LZP.P().inbox.filter((m) => m.sat && (!m.acked || m.reactAcked === false)).length) === 0, '… und keine mehr offen');
+  for (const X of [K, L, M]) await X.ctx.close().catch(() => {});
+}
+
 /* ---------- Mischpaar: neue App verschickt den Code, alte App öffnet ihn → Dienst verlangt das Update ---------- */
 const N1 = await phone('N1 neu', 'localhost', { sender: 'Ina', receiver: 'Jo', myBirthday: '1988-08-08', myLikes: ['kochen'] });
 const O1 = await phone('O1 alt', '127.0.0.1', { sender: 'Jo', receiver: 'Ina', anniversary: '2018-03-03' }, { old: true });
@@ -260,6 +353,7 @@ ok(JSON.stringify(await state(O3)).includes('Gruß von der alten App') && JSON.s
 for (const X of [N1, O1, O2, N2, O3, O4, O5, N5]) await X.ctx.close().catch(() => {});
 
 /* ---------- MV-04: Trennen ohne Netz ---------- */
+resetRate();
 const bpart = (await state(B)).partner, bdev = await devOf(B);
 await B.ctx.setOffline(true); await sleep(200);
 ok(await ev(B, () => LZP.leavePair().then((r) => r.state)) === 'later', 'offline getrennt: „später“');
@@ -269,7 +363,7 @@ ok((await toasts(B)).includes('sobald du wieder online bist'), 'ehrlicher Hinwei
 ok(await ev(B, () => !!document.querySelector('#partnerCard [data-leavewait]')), 'Startseite: „Das Trennen wird beim Dienst noch nachgeholt“');
 ok(await relayStatus(bpart, bdev) === 200, 'Dienst kennt das Paar noch (vorher wäre es hier liegen geblieben)');
 await B.ctx.setOffline(false); await ev(B, () => window.dispatchEvent(new Event('online'))); await sleep(1500);
-ok((await ev(B, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(bpart, bdev) === 401, 'wieder online: beim Dienst gelöscht');
+ok((await ev(B, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(bpart, bdev) === 401 && (await toasts(B)).includes('Trennen beim Dienst bestätigt'), 'wieder online: beim Dienst gelöscht, Hinweis „Trennen beim Dienst bestätigt“');
 ok(await ev(B, () => !document.querySelector('[data-leavewait]')), 'Hinweis verschwindet');
 await pull(A);
 ok(!(await state(A)).partner, 'A merkt die Trennung');
@@ -291,12 +385,24 @@ ok(await ev(T2, () => LZP.leavePair().then((r) => r.state)) === 'later' && (awai
 ok(await ev(T2, () => !!document.querySelector('#partnerCard [data-leavewait]')) && await relayStatus(t2part, t2dev) === 200, 'Startseite: „noch nicht bestätigt“, Paar beim Dienst noch da');
 await T2.ctx.unroute('**/pair/leave'); await ev(T2, () => window.dispatchEvent(new Event('online'))); await sleep(1200);
 ok((await ev(T2, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(t2part, t2dev) === 401, 'später bestätigt gelöscht');
-/* Schatz war schneller: Paar beim Dienst schon weg → Dienst bestätigt (gone) */
+/* Schatz war schneller: Paar beim Dienst schon weg. Nachbesserung 3: Der Dienst sagt ohne gültigen Zugang nicht mehr, ob es ein Paar gibt
+   (überall 401) – die App meldet dann „Der Dienst kennt diese Verbindung nicht mehr“, nie „gelöscht“. */
 await pull(U2); /* U2 merkt die Trennung */
 const X1 = await phone('X1', 'localhost', { sender: 'Xia', receiver: 'Yan' }), Y1 = await phone('Y1', '127.0.0.1', { sender: 'Yan', receiver: 'Xia' });
 await pairUp(X1, Y1);
 await ev(Y1, () => LZP.leavePair()); await sleep(300);
-ok(await ev(X1, () => LZP.leavePair().then((r) => r.state)) === 'ok' && (await toasts(X1)).includes('Verbindung getrennt'), 'Schatz hat schon getrennt: Dienst bestätigt, „Verbindung getrennt“');
+const x1st = await ev(X1, () => LZP.leavePair().then((r) => r.state)), x1t = await toasts(X1);
+ok(x1st === 'unknown' && x1t.includes('Der Dienst kennt diese Verbindung nicht mehr') && !/Verbindung getrennt|gelöscht/.test(x1t) && !(await state(X1)).partner, 'Schatz hat schon getrennt: hier getrennt, „Der Dienst kennt diese Verbindung nicht mehr“ (kein „gelöscht“)');
+ok((await ev(X1, () => localStorage.getItem('sf.leave'))) === null, '… kein Auftrag offen');
+/* dasselbe beim Nachholen: offline getrennt, der Schatz trennt inzwischen, wieder online */
+const X2 = await phone('X2', 'localhost', { sender: 'Xen', receiver: 'Yva' }), Y2 = await phone('Y2', '127.0.0.1', { sender: 'Yva', receiver: 'Xen' });
+await pairUp(X2, Y2);
+await X2.ctx.setOffline(true); await sleep(200);
+ok(await ev(X2, () => LZP.leavePair().then((r) => r.state)) === 'later', 'offline getrennt: Auftrag gemerkt');
+await ev(Y2, () => LZP.leavePair()); await sleep(300);
+await X2.ctx.setOffline(false); await ev(X2, () => window.dispatchEvent(new Event('online'))); await sleep(1500);
+const x2t = await toasts(X2);
+ok((await ev(X2, () => localStorage.getItem('sf.leave'))) === null && x2t.includes('Der Dienst kennt die Verbindung nicht mehr') && !x2t.includes('bestätigt ✓'), 'beim Nachholen: „Trennen abgeschlossen: Der Dienst kennt die Verbindung nicht mehr“, kein „bestätigt“');
 
 /* Speicher voll und offline: nicht still trennen */
 const V = await phone('V', 'localhost', { sender: 'Vic', receiver: 'Wim' }), W = await phone('W', '127.0.0.1', { sender: 'Wim', receiver: 'Vic' });
@@ -346,6 +452,21 @@ await Promise.all([R2.page.waitForEvent('load', { timeout: 15000 }), ev(R2, () =
 ok(await relayStatus(r2part, r2dev) === 401, 'wieder online, App noch offen: beim Dienst gelöscht, dann neu geladen');
 await pull(S2); ok(!(await state(S2)).partner, 'S2 merkt die Trennung');
 
+/* Nachbesserung 3: „Alles löschen“, der Browser verweigert das Entfernen – ehrlich sagen, nicht „gelöscht“ melden */
+resetRate();
+const R3 = await phone('R3', 'localhost', { sender: 'Rea', receiver: 'Sid' }), S3 = await phone('S3', '127.0.0.1', { sender: 'Sid', receiver: 'Rea' });
+await pairUp(R3, S3);
+const r3part = (await state(R3)).partner, r3dev = await devOf(R3);
+await ev(R3, () => { const rm = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { if (k === 'luzifer.v2') throw new DOMException('gesperrt', 'SecurityError'); return rm.call(this, k); }; });
+let reloaded3 = false; R3.page.once('load', () => { reloaded3 = true; });
+await click(R3, '#btnReset'); await sleep(300); await click(R3, '#sheet [data-ok]'); await sleep(1500);
+const w3 = await sheetText(R3);
+ok(!reloaded3 && /Nicht alles gelöscht/.test(w3) && /konnte die App ihre Daten nicht löschen/.test(w3) && !/ist alles gelöscht/.test(w3), '„Alles löschen“, Browser verweigert das Entfernen: ehrliche Meldung statt „gelöscht“');
+ok(/Verbindung ist beim Dienst gelöscht/.test(w3) && await relayStatus(r3part, r3dev) === 401, '… und getrennt davon: beim Dienst gelöscht');
+ok(await ev(R3, () => localStorage.getItem('luzifer.v2') !== null), 'die Daten stehen wirklich noch im Speicher – die Meldung stimmt');
+await Promise.all([R3.page.waitForEvent('load', { timeout: 15000 }), click(R3, '#sheet [data-close]')]);
+await pull(S3); ok(!(await state(S3)).partner, 'S3 merkt die Trennung');
+
 /* Neustart statt online-Ereignis */
 const E2 = await phone('E2', 'localhost', { sender: 'Eli', receiver: 'Fin' }), F2 = await phone('F2', '127.0.0.1', { sender: 'Fin', receiver: 'Eli' });
 await pairUp(E2, F2);
@@ -353,9 +474,10 @@ const fpart = (await state(F2)).partner, fdev = await devOf(F2);
 await F2.ctx.setOffline(true); await ev(F2, () => LZP.leavePair(true)); await sleep(300);
 await F2.ctx.setOffline(false); await F2.page.reload(); await F2.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(1500);
 ok((await ev(F2, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(fpart, fdev) === 401, 'nach Neustart nachgeholt');
-for (const X of [T, U, T2, U2, X1, Y1, V, W, R, S, R2, S2, E2, F2]) await X.ctx.close().catch(() => {});
+for (const X of [T, U, T2, U2, X1, Y1, X2, Y2, V, W, R, S, R2, S2, R3, S3, E2, F2]) await X.ctx.close().catch(() => {});
 
 /* ---------- B5: Spielstände prüfen ---------- */
+resetRate();
 const G = await phone('G', 'localhost', { sender: 'Gil', receiver: 'Hel' }), H = await phone('H', '127.0.0.1', { sender: 'Hel', receiver: 'Gil' });
 await pairUp(G, H);
 ok(!(await state(G)).partner.check && !(await state(H)).partner.check, 'G und H haben beide bestätigt');

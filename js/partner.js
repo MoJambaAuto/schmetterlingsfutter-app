@@ -83,6 +83,10 @@
   const online = () => navigator.onLine !== false;
 
   /* ---------- Koppeln ---------- */
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Lesebestätigungen und Reaktionen gehören zu der Verbindung, in der die Nachricht
+     ankam. Endet sie oder beginnt eine neue, vergisst die App die noch offenen. Der Verlauf bleibt, aber nichts davon geht an eine spätere
+     Verbindung. (sat = Sendezeit beim Gegenüber; nur daran hängen „gesehen“ und Reaktionen.) */
+  function forgetReceipts() { (P().inbox || []).forEach((m) => { delete m.sat; }); }
   async function createPair() {
     const secret = randomCode(SECRET_LEN);
     /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): ck: 1 = diese App fragt vor dem Teilen. Der Dienst nimmt neue Kopplungen nur noch
@@ -90,6 +94,7 @@
     const r = await post('/pair/new', { dev: devId(), jt: await joinProof(secret), ck: 1 }, true);
     /* 3.75.0 (B9, Zweitprüfung 17.12.2026): Auch wer den Code verschickt, teilt erst nach „Ist das dein Schatz?“ – der Code könnte
        bei jemand anderem gelandet sein. Bestehende Paare haben kein check und bleiben, wie sie sind. */
+    forgetReceipts();
     P().partner = { pair: r.pair, token: r.token, secret, role: 'a', joined: false, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null; return P().partner;
   }
@@ -98,6 +103,7 @@
     const r = await post('/pair/join', { pair: c.pair, dev: devId(), jt: await joinProof(c.secret), ck: 1 }, true); /* ck: diese App fragt erst (Dienst lässt ältere nicht mehr beitreten) */
     /* 3.75.0 (B9, Fachprüfung 17.12.2026): Ein Code kann von jedem stammen. Beim Beitritt geht nur dein Name raus; Jahrestage, Geburtstag,
        Vorlieben und Familiendaten erst, wenn du den Namen deines Gegenübers bestätigt hast (check, siehe offerCheck). */
+    forgetReceipts();
     P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null;
     await send({ t: 'hello', name: S().sender });
@@ -110,13 +116,15 @@
   const LEAVE_KEY = 'sf.leave', LEAVE_KEEP = 190 * 864e5;
   function leaveQueue() { try { const q = JSON.parse(localStorage.getItem(LEAVE_KEY) || '[]'); return Array.isArray(q) ? q.filter((x) => x && typeof x.pair === 'string' && typeof x.token === 'string' && Date.now() - (x.at || 0) < LEAVE_KEEP).slice(-10) : []; } catch (e) { return []; } }
   function leaveStore(q) { try { if (q.length) localStorage.setItem(LEAVE_KEY, JSON.stringify(q)); else localStorage.removeItem(LEAVE_KEY); return true; } catch (e) { return false; } /* Speicher voll oder privater Modus */ }
-  /* Löschauftrag beim Dienst: true nur, wenn der Dienst das Löschen bestätigt (200 – auch „war schon weg“), sonst false = später nochmal.
-     Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Vorher galten 401 und andere Ablehnungen als gelöscht. Der Dienst antwortet jetzt
-     eindeutig (Paar weg = 200 mit gone, 401 nur noch bei falschem Zugang). */
+  /* Löschauftrag beim Dienst. Ergebnis 'ok' = der Dienst hat gelöscht (200). false = später nochmal (kein Netz, Störung, Bremse,
+     ungeklärte Ablehnung – Nachbesserung 2: nichts davon gilt als gelöscht).
+     Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Der Dienst verrät nicht mehr, ob es ein Paar gibt – unbekanntes Paar und falscher
+     Zugang sind beide 401. Dann 'unknown': Mit diesem Zugang ist beim Dienst nichts mehr zu tun, ein Löschen ist damit aber nicht bestätigt.
+     So sagt es die App auch (nie „gelöscht“). */
   async function leaveSend(x) {
     if (!online() || !RELAY) return false;
-    try { await post('/pair/leave', { pair: x.pair, dev: x.dev, token: x.token }, true); return true; }
-    catch (e) { return false; }
+    try { await post('/pair/leave', { pair: x.pair, dev: x.dev, token: x.token }, true); return 'ok'; }
+    catch (e) { return e && e.status === 401 ? 'unknown' : false; }
   }
   /* Gemerkt ist ein Auftrag erst, wenn er nachweislich im Speicher steht (Zweitprüfung 17.12.2026: Speicherfehler wurde verschluckt) */
   function leaveRemember(job) { leaveStore(leaveQueue().filter((y) => y.pair !== job.pair).concat(job)); return leaveQueue().some((y) => y.pair === job.pair && y.token === job.token); }
@@ -126,25 +134,31 @@
     if (leaving || !online() || !RELAY) return leaveQueue().length === 0;
     leaving = true;
     try {
-      const had = leaveQueue().length;
-      for (const x of leaveQueue()) { if (await leaveSend(x)) leaveStore(leaveQueue().filter((y) => y.pair !== x.pair)); }
-      if (had && !leaveQueue().length) renderAll(); /* Hinweis „wird nachgeholt“ ausblenden */
+      const had = leaveQueue().length; let res = '';
+      for (const x of leaveQueue()) { const r = await leaveSend(x); if (r) { leaveStore(leaveQueue().filter((y) => y.pair !== x.pair)); res = res === 'unknown' ? res : r; } }
+      if (had && !leaveQueue().length) {
+        renderAll(); /* Hinweis „wird nachgeholt“ ausblenden */
+        L.toast(res === 'ok' ? 'Trennen beim Dienst bestätigt ✓' : 'Trennen abgeschlossen: Der Dienst kennt die Verbindung nicht mehr.'); /* Nachbesserung 3: sagen, was der Dienst geantwortet hat */
+      }
     } finally { leaving = false; }
     return leaveQueue().length === 0;
   }
-  /* Ergebnis: state 'ok' = beim Dienst gelöscht, 'later' = hier getrennt, Auftrag gemerkt, 'lost' = weder gelöscht noch gemerkt.
-     'lost' trennt nicht (außer still beim „Alles löschen“, das den Auftrag danach mit freiem Speicher erneut ablegt). */
+  /* Ergebnis: state 'ok' = beim Dienst gelöscht, 'unknown' = Dienst kennt die Verbindung nicht mehr (Nachbesserung 3), 'later' = hier getrennt,
+     Auftrag gemerkt, 'lost' = weder gelöscht noch gemerkt. 'lost' trennt nicht (außer still beim „Alles löschen“, das den Auftrag danach mit
+     freiem Speicher erneut ablegt). */
   async function leavePair(silent) {
     let state = 'ok', job = null;
     if (paired()) {
       const p = P().partner; job = { pair: p.pair, dev: devId(), token: p.token, at: Date.now() };
-      if (!(await leaveSend(job))) state = leaveRemember(job) ? 'later' : 'lost';
+      const sent = await leaveSend(job);
+      if (sent === 'unknown') state = 'unknown';
+      else if (!sent) state = leaveRemember(job) ? 'later' : 'lost';
       if (state === 'lost' && !silent) { L.toast('Trennen hat nicht geklappt: kein Netz und kein Platz im Speicher. Bitte mit Internet noch einmal versuchen.'); return { state, job }; }
     }
     pushLocalOff();
-    P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); L.save(); keys = null;
+    P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); forgetReceipts(); L.save(); keys = null; /* Nachbesserung 3: offene Quittungen verwerfen */
     if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e) {} } /* 3.56.0: Raupenzeit – Geteiltes vom früheren Schatz sofort abräumen */
-    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : 'Hier getrennt. Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter' + (online() ? '.' : ', sobald du wieder online bist.')); renderAll(); }
+    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : state === 'unknown' ? 'Hier getrennt. Der Dienst kennt diese Verbindung nicht mehr.' : 'Hier getrennt. Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter' + (online() ? '.' : ', sobald du wieder online bist.')); renderAll(); }
     return { state, job };
   }
   /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Der offene Code stammt aus einer älteren Version dieser App. Der Dienst nimmt ihn
@@ -189,6 +203,9 @@
   /* ---------- Nachrichten ---------- */
   const QUIET = { hello: 1, seen: 1, matchdone: 1 }; // kein Anstupsen: Begrüßung, Lesebestätigung, Abgleich
   const HELD = ['dates', 'fam', 'pfad', 'reise', 'food']; /* 3.75.0 (B9): Angaben, die erst nach deinem Ja zum Gegenüber rausgehen */
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Vor deinem Ja verlässt ein Hallo nur mit diesen Feldern das Handy – Vorname,
+     Antwort-Kennzeichen, Spielarten (Frage und Liste). Alles andere fällt weg, auch was später einmal dazukommt. */
+  const HELLO_OK = ['t', 'name', 'reply', 'g2ask', 'g2k'];
   /* Nachbesserung 2: Botschaft, Foto, Gutschein, Geschenk oder Jingle vor dem Ja blieben hier – nach dem Ja daran erinnern (Spielzüge holt
      die App selbst nach) */
   const USER_SENT = { msg: 1, pic: 1, coupon: 1, gift: 1, jingle: 1 }; let heldBack = false;
@@ -204,13 +221,15 @@
       const e = new Error('Erst bestätigen'); e.code = 'check'; throw e;
     }
     if (unsure && obj.t === 'hello') {
-      if (HELD.some((k) => obj[k] != null)) { const e = new Error('Erst bestätigen'); e.code = 'check'; throw e; } /* Absender versucht es später von selbst nochmal */
-      obj = Object.assign({}, obj); delete obj.pron;
+      /* Absender versucht es später von selbst nochmal. Nachbesserung 3: Lesebestätigungen und Reaktionen ebenso – sie bleiben offen und
+         gelten nicht als zugestellt (flushSeen wartet ohnehin bis zum Ja). */
+      if (HELD.some((k) => obj[k] != null) || obj.seen != null || obj.react != null) { const e = new Error('Erst bestätigen'); e.code = 'check'; throw e; }
     }
     if (window.LZR) obj = window.LZR.attach(obj);
     if (obj.t === 'hello' && window.LZW && !unsure) obj = Object.assign({ likes: window.LZW.payload() }, obj);
     if (window.LZG2 && (obj.t === 'hello' || obj.t === 'msg')) obj = Object.assign({ g2k: Object.keys(window.LZG2.KINDS) }, obj); /* 3.71.1: auch Botschaften tragen die Spielarten mit */
     if (false) obj = obj; /* 3.69.0: Spielarten dieser Version – neue Spiele über zwei Handys erst, wenn beide sie kennen */
+    if (unsure) { const only = {}; HELLO_OK.forEach((k) => { if (obj[k] !== undefined) only[k] = obj[k]; }); obj = only; } /* Nachbesserung 3: Positivliste zuletzt */
     const at = Date.now();
     const body = await encrypt(Object.assign({ at }, obj));
     const quiet = QUIET[obj.t] || obj.live === true; /* 3.47.0: Live-Züge im offenen Spiel */
@@ -245,7 +264,7 @@
       if (news) { L.save(); renderAll(); }
       else if (r.joined !== undefined && !light) renderAll();
     } catch (e) {
-      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
+      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetReceipts(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
     } finally { pulling = false; }
   }
   async function handleIncoming(obj, created) {
@@ -373,7 +392,9 @@
   function flushSeen() {
     clearTimeout(seenTimer);
     seenTimer = setTimeout(async () => {
-      if (!paired() || !joined() || !online()) return;
+      /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Vor deinem „Ja, stimmt“ gehen weder Lesebestätigungen noch Reaktionen raus.
+         Sie bleiben offen und folgen nach dem Ja (renderAll ruft flushSeen); bei „Nein“ verwirft leavePair sie (forgetReceipts). */
+      if (!paired() || !joined() || !online() || P().partner.check) return;
       const s = P(); const todo = s.inbox.filter((m) => m.read && m.sat && !m.acked);
       const rx = s.inbox.filter((m) => m.sat && m.reactAcked === false); if (!todo.length && !rx.length) return;
       const hello = { t: 'hello', name: S().sender, pron: S().pron || '', seen: todo.map((m) => m.sat).slice(-20) };

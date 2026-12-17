@@ -713,25 +713,35 @@
   });
   $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => {
     let lv = null; if (window.LZP) { try { lv = await window.LZP.leavePair(true); } catch (e) {} }
-    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    const gone = wipeLocal();
     S = defaults(); /* Nachbesserung 2: auch im Speicher leeren – bleibt die App offen (Warnung unten), schriebe ein späteres save() sonst alles zurück */
     /* 3.75.0: jetzt ist Platz für den Löschauftrag. Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Klappt auch der zweite Versuch nicht
        (Speicher gesperrt), nicht still neu laden – sagen, dass die Verbindung beim Dienst noch besteht, und weiter versuchen, solange die App offen ist. */
-    if (lv && lv.state === 'lost' && !(window.LZP.leaveRemember && window.LZP.leaveRemember(lv.job))) { resetUnconfirmed(lv.job); return; }
+    const lost = !!(lv && lv.state === 'lost' && !(window.LZP.leaveRemember && window.LZP.leaveRemember(lv.job)));
+    if (!gone || lost) { resetWarn(gone, lv, lost); return; }
     location.reload();
   }, true);
-  function resetUnconfirmed(job) {
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Löschen nachprüfen statt annehmen. Vorher meldete die App „auf diesem Handy ist alles
+     gelöscht“, auch wenn der Browser das Entfernen verweigert hatte (Fehler verschluckt). */
+  function wipeLocal() { try { localStorage.removeItem(STORE_KEY); return localStorage.getItem(STORE_KEY) === null; } catch (e) { return false; } }
+  /* Was geklappt hat und was nicht – getrennt für dieses Handy und den Dienst. lost: Dienst nicht erreichbar und Auftrag nicht speicherbar. */
+  function resetWarn(gone, lv, lost) {
+    const st = !lv ? '' : lv.state === 'lost' ? 'later' : lv.state; /* 'lost' ohne lost: der zweite Versuch hat den Auftrag doch gespeichert */
+    const here = gone ? 'Auf diesem Handy ist alles gelöscht.' : 'Auf diesem Handy konnte die App ihre Daten nicht löschen: Der Browser lässt sie gerade nicht an ihren Speicher. Lösch sie in den Einstellungen des Browsers bei den Website-Daten von ' + esc(location.hostname) + '.';
+    const there = lost ? (gone ? ' Beim Dienst besteht eure Verbindung aber noch: ' : ' Beim Dienst besteht eure Verbindung noch: ') + 'Er ist gerade nicht erreichbar, und dieses Handy kann den Löschauftrag nicht speichern. Lass die App offen – kommt das Netz zurück, löscht sie von selbst, sonst tippe auf „Nochmal versuchen“. Oder bitte deinen Schatz, die Verbindung zu trennen. Ohne Trennen bleibt sie beim Dienst, bis sie 180 Tage lang nicht genutzt wurde.'
+      : st === 'ok' ? ' Eure Verbindung ist beim Dienst gelöscht.' : st === 'unknown' ? ' Der Dienst kennt eure Verbindung nicht mehr.' : st === 'later' ? ' Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter.' : '';
     let done = false;
     const tryNow = async (btn) => {
       if (done) return; if (btn) { btn.disabled = true; btn.textContent = '…'; }
-      if (window.LZP && await window.LZP.leaveNow(job)) { done = true; window.removeEventListener('online', onl); closeSheet(); toast('Beim Dienst gelöscht ✓'); setTimeout(() => location.reload(), 1200); return; }
+      const r = window.LZP ? await window.LZP.leaveNow(lv.job) : false;
+      if (r) { done = true; window.removeEventListener('online', onl); closeSheet(); toast(r === 'ok' ? 'Beim Dienst gelöscht ✓' : 'Der Dienst kennt eure Verbindung nicht mehr'); setTimeout(() => location.reload(), 1200); return; }
       if (btn) { btn.disabled = false; btn.textContent = 'Nochmal versuchen'; toast(navigator.onLine === false ? 'Noch kein Internet' : 'Der Dienst antwortet gerade nicht'); }
     };
     const onl = () => tryNow(document.querySelector('#sheet [data-retry]'));
-    window.addEventListener('online', onl);
-    openSheet('<h3>⚠️ Beim Dienst noch nicht gelöscht</h3><p class="about" style="margin-bottom:14px">Auf diesem Handy ist alles gelöscht. Beim Dienst besteht eure Verbindung aber noch: Er ist gerade nicht erreichbar, und dieses Handy kann den Löschauftrag nicht speichern. Lass die App offen – kommt das Netz zurück, löscht sie von selbst, sonst tippe auf „Nochmal versuchen“. Oder bitte deinen Schatz, die Verbindung zu trennen. Ohne Trennen bleibt sie beim Dienst, bis sie 180 Tage lang nicht genutzt wurde.</p>' +
-      '<div class="row wrap"><button class="pill-btn ghost" data-close>Trotzdem schließen</button><button class="pill-btn primary" data-retry>Nochmal versuchen</button></div>', (sh) => {
-      sh.querySelector('[data-retry]').onclick = (e) => tryNow(e.currentTarget);
+    if (lost) window.addEventListener('online', onl);
+    openSheet('<h3>⚠️ ' + (gone ? 'Beim Dienst noch nicht gelöscht' : 'Nicht alles gelöscht') + '</h3><p class="about" style="margin-bottom:14px">' + here + there + '</p>' +
+      '<div class="row wrap"><button class="pill-btn ghost" data-close>' + (lost ? 'Trotzdem schließen' : 'Verstanden') + '</button>' + (lost ? '<button class="pill-btn primary" data-retry>Nochmal versuchen</button>' : '') + '</div>', (sh) => {
+      const rt = sh.querySelector('[data-retry]'); if (rt) rt.onclick = (e) => tryNow(e.currentTarget);
       sh.querySelector('[data-close]').onclick = () => { done = true; window.removeEventListener('online', onl); location.reload(); };
     });
   }
