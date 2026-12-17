@@ -202,7 +202,7 @@
   function liveObj(g, op, ev) { const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; if (ev) o.ev = ev; return o; }
   /* Verlorene/neue Handys: letzten Stand aus dem Spielraum zurückholen (nur laufende Spiele mit bekannter Rolle, nie beendete) */
   function recoverGame(obj, own) {
-    if (!KINDS[obj.k] || typeof obj.id !== 'string' || obj.id.length > 40 || !Number.isInteger(obj.n) || !obj.st || typeof obj.st !== 'object') return;
+    if (!msgOk(obj)) return; /* 3.75.0: dieselbe strenge Prüfung wie received() */
     if (obj.by !== 'a' && obj.by !== 'b') return;
     if (obj.ab || obj.dup || obj.turn === 'done' || !['a', 'b'].includes(obj.turn)) return;
     const gs = store(); if (gs[obj.id] || !on() || relayRun(obj.k)) return;
@@ -1153,7 +1153,7 @@
   function liveStop(g) { if (E() && g !== null) E().stop(); if (pollT) clearInterval(pollT); if (watchT) clearInterval(watchT); pollT = watchT = null; if (g && g.mode === 'relay' && g.turn !== 'done') sendQuiet(g, 'unwatch'); }
   document.addEventListener('visibilitychange', () => { const g = store()[curId]; if (!g || g.mode !== 'relay' || g.turn === 'done') return; sendQuiet(g, document.visibilityState === 'visible' ? 'watch' : 'unwatch'); if (document.visibilityState === 'visible') P().pull(true, true); });
   async function liveGot(obj) {
-    const g = store()[obj.id]; if (!g || g.mode !== 'relay') return false;
+    const g = store()[obj.id]; if (!g || g.mode !== 'relay' || g.kind !== obj.k) return false;
     if (obj.op === 'watch') { g.watchUntil = Date.now() + 95000; if (curId === g.id && myTurn(g)) liveSend(g, 'sync'); return false; }
     if (obj.op === 'unwatch') { g.watchUntil = 0; return false; }
     /* op 'live': nur Vorschau des laufenden Zugs, nur bei offenem Spiel, nie während man selbst dran ist */
@@ -1231,12 +1231,30 @@
   }
 
   /* ---------- Nachrichten vom Schatz ---------- */
+  /* 3.75.0 (Fachprüfung 17.12.2026, B5): Spielstände des Schatzes werden angezeigt, teils direkt als HTML. Echte Spielstände
+     bestehen nur aus Zahlen, Ja/Nein, Listen, Objekten und kurzen Wörtern (Raupe: nur Buchstaben). Eine Nachricht mit Zeichen,
+     aus denen sich HTML bauen ließe, mit fremder Spielart oder ungewöhnlicher Kennung wird verworfen statt angezeigt. */
+  const BAD_KEY = /^(__proto__|constructor|prototype)$/, BAD_STR = /[<>"'`&\\]/, GID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+  function stOk(v, depth, cnt) {
+    if (v === null || typeof v === 'boolean') return true;
+    if (typeof v === 'number') return Number.isFinite(v);
+    if (typeof v === 'string') return v.length <= 64 && !BAD_STR.test(v);
+    if (typeof v !== 'object' || depth > 8 || ++cnt.n > 4000) return false;
+    if (Array.isArray(v)) return v.length <= 400 && v.every((x) => stOk(x, depth + 1, cnt));
+    if (Object.getPrototypeOf(v) !== Object.prototype) return false;
+    return Object.keys(v).every((k) => k.length <= 32 && !BAD_KEY.test(k) && !BAD_STR.test(k) && stOk(v[k], depth + 1, cnt));
+  }
+  function msgOk(obj) {
+    return !!obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(KINDS, obj.k) && typeof obj.id === 'string' && GID_RE.test(obj.id) &&
+      Number.isInteger(obj.n) && obj.n >= 0 && obj.n < 1e7 && !!obj.st && typeof obj.st === 'object' && !Array.isArray(obj.st) && stOk(obj.st, 0, { n: 0 });
+  }
   function received(obj, created) {
-    if (!KINDS[obj.k] || typeof obj.id !== 'string' || obj.id.length > 40 || !Number.isInteger(obj.n) || !obj.st || typeof obj.st !== 'object') return false;
+    if (!msgOk(obj)) return false;
     if (obj.op === 'watch' || obj.op === 'unwatch' || obj.op === 'live') return liveGot(obj);
     if (store()[obj.id]) liveSeen[obj.id] = 0;
     liveQ = liveQ.filter((x) => x.id !== obj.id);
     const gs = store(); let g = gs[obj.id];
+    if (g && g.kind !== obj.k) return false; /* 3.75.0: fremde Spielart unter bekannter Kennung */
     /* 3.48.3: Der Schatz hat ein doppeltes Spiel aufgeräumt – hier ebenfalls still beenden (fertige Spiele behalten ihr Ergebnis) */
     if (obj.dup) {
       if (g && live2(g)) {
@@ -1257,7 +1275,7 @@
     }
     if (!g) { if (obj.op !== 'new') return false; g = gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', mine: false, me: 'b', turn: 'a', n: 0, prize: String(obj.prize || '').slice(0, 60), created: created || Date.now(), updated: Date.now(), st: null }; }
     if (obj.n <= g.n) return false; // schon bekannt
-    g.st = obj.st; g.n = obj.n; g.turn = ['a', 'b', 'done'].includes(obj.turn) ? obj.turn : g.turn; g.winner = obj.winner || null; g.updated = Date.now();
+    g.st = obj.st; g.n = obj.n; g.turn = ['a', 'b', 'done'].includes(obj.turn) ? obj.turn : g.turn; g.winner = ['a', 'b', 'draw'].includes(obj.winner) ? obj.winner : null; /* 3.75.0: nur bekannte Werte */ g.updated = Date.now();
     if (obj.ab) { g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; }
     g.unsent = false; /* 3.71.3: der Schatz ist schon weiter – ein liegengebliebener eigener Zug ist angekommen (Echtzeit) */
     /* 3.48.3: Gleichzeitig gestartet? Auf beiden Handys gewinnt das neuere Spiel. Ist das eingehende das ältere, endet es hier still. */

@@ -486,7 +486,7 @@ window.LUZIFER_DATA = {
       { id: "konzert", t: "Konzert einer Band, die jemand von uns liebt", e: "🎤", tip: "Konzertkarten Geschenk" },
       { id: "kochen_land", t: "Ein Land kochen, in dem wir noch nie waren", e: "🌍", tip: "Kochbuch Weltküche" }
     ] },
-    { id: "vorlieben", icon: "🔥", title: "Vorlieben – nur für euch", sub: "Ihr antwortet getrennt. Ihr seht nur, was ihr beide wollt. Alles andere bleibt geheim – auch voreinander.", adult: true, opts: 3, items: [
+    { id: "vorlieben", icon: "🔥", title: "Vorlieben – nur für euch", sub: "Ihr antwortet getrennt und seht nur, was ihr beide wollt. Wer überall Ja tippt, sieht damit aber auch jedes Ja des anderen.", adult: true, opts: 3, items: [
       { id: "massage", t: "Ausgiebige Massage mit Öl", e: "💆", tip: "Massageöl erotisch Paar" },
       { id: "bad", t: "Gemeinsam baden bei Kerzenlicht", e: "🛁", tip: "Badezusatz Rosen Kerzen Set" },
       { id: "augenbinde", t: "Augenbinde – wer sie trägt, sieht nichts", e: "🕶️", tip: "Augenbinde Satin" },

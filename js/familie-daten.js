@@ -15,7 +15,7 @@
      (danach sucht „Frag Papillon“ andere Spiele). */
   const deck = (id, icon, title, sub, rows, more) => Object.assign({
     id, icon, title, sub, fam: true, opts: 3, prompt: 'Hättest du das gern?',
-    hitText: 'Das wollt ihr beide. Alles andere bleibt geheim.',
+    hitText: 'Das wollt ihr beide. Was nur einer angetippt hat, zeigt die App nicht.',
     noneText: 'Noch kein gemeinsames Ja. Probiert es in ein paar Tagen noch einmal.',
     items: rows.map((r) => ({ id: r[0], e: r[1], t: r[2], tip: '' }))
   }, more || {});
@@ -176,7 +176,7 @@
       ['wirzwei', '❤️', 'Egal wie es kommt: Wir zwei bleiben das Wichtigste'],
       ['ruhen', '🌙', 'Ich möchte das Thema eine Weile ruhen lassen']
     ], { quiet: true, noShare: true, prompt: 'Stimmt das für dich?', labels: { nein: '👎 Nein', vielleicht: '🤷 Teils', ja: '👍 Ja' }, yesLabel: 'Seht ihr beide so', openLabel: 'Seht ihr beide teilweise so', openTitle: 'Hier seid ihr euch halb einig',
-      hitText: 'Darin seid ihr euch einig. Alles andere bleibt geheim.', noneText: 'Kein gemeinsames Ja. Das sagt wenig: Vielleicht ist es einfach noch nicht dran.' }),
+      hitText: 'Darin seid ihr euch einig. Was nur einer angetippt hat, zeigt die App nicht.', noneText: 'Kein gemeinsames Ja. Das sagt wenig: Vielleicht ist es einfach noch nicht dran.' }),
 
     /* Je Phase ein Deck. Läuft nur an einem Handy (local), damit die Phase das Gerät nicht verlässt.
        quiet = Papillon schlägt das Deck nicht von sich aus vor (Kinderwunsch, Baby unterwegs: die Sprechblase könnte jemand mitlesen).

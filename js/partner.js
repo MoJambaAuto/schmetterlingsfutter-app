@@ -92,26 +92,78 @@
   async function joinPair(code) {
     const c = parseCode(code); if (!c) throw new Error(CODE_HINT);
     const r = await post('/pair/join', { pair: c.pair, dev: devId(), jt: await joinProof(c.secret) }, true);
-    P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString() };
+    /* 3.75.0 (B9, Fachprüfung 17.12.2026): Ein Code kann von jedem stammen. Beim Beitritt geht nur dein Name raus; Jahrestage, Geburtstag,
+       Vorlieben und Familiendaten erst, wenn du den Namen deines Gegenübers bestätigt hast (check, siehe offerCheck). */
+    P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null;
-    await send(Object.assign({ t: 'hello', name: S().sender, pron: S().pron || '' }, window.LZD ? { dates: window.LZD.payload() } : {}));
+    await send({ t: 'hello', name: S().sender });
     return P().partner;
   }
+  /* 3.75.0 (MV-04, Fachprüfung 16./17.12.2026): Trennen ohne Netz. Bisher löschte die App den Zugang auch dann, wenn der Dienst
+     nicht erreichbar war – das Paar blieb dort bis zu 180 Tage stehen, der Schatz sah weiter „verbunden“. Jetzt merkt sich das Gerät
+     den Löschauftrag (nur Paar-ID, Gerät und Zugriffs-Schlüssel, nie das Geheimnis des Paares) und holt ihn nach, sobald es wieder online ist.
+     Der Auftrag liegt außerhalb von luzifer.v2, damit er auch „Alles löschen“ übersteht. */
+  const LEAVE_KEY = 'sf.leave', LEAVE_KEEP = 190 * 864e5;
+  function leaveQueue() { try { const q = JSON.parse(localStorage.getItem(LEAVE_KEY) || '[]'); return Array.isArray(q) ? q.filter((x) => x && typeof x.pair === 'string' && typeof x.token === 'string' && Date.now() - (x.at || 0) < LEAVE_KEEP).slice(-10) : []; } catch (e) { return []; } }
+  function leaveStore(q) { try { if (q.length) localStorage.setItem(LEAVE_KEY, JSON.stringify(q)); else localStorage.removeItem(LEAVE_KEY); } catch (e) { /* privater Modus */ } }
+  let leaving = false;
+  async function flushLeave() {
+    if (leaving || !online() || !RELAY) return leaveQueue().length === 0;
+    leaving = true;
+    try {
+      for (const x of leaveQueue()) {
+        try { await post('/pair/leave', { pair: x.pair, dev: x.dev, token: x.token }, true); }
+        catch (e) { if (!e.status || e.status >= 500 || e.status === 408 || e.status === 429) continue; } /* kein Netz oder Dienst gestört: später nochmal; 401 = schon gelöscht */
+        leaveStore(leaveQueue().filter((y) => y.pair !== x.pair));
+      }
+    } finally { leaving = false; }
+    return leaveQueue().length === 0;
+  }
   async function leavePair(silent) {
-    if (paired() && online()) { try { await post('/pair/leave', {}); } catch (e) { /* schon weg */ } }
+    let done = true;
+    if (paired()) {
+      const p = P().partner, job = { pair: p.pair, dev: devId(), token: p.token, at: Date.now() };
+      leaveStore(leaveQueue().filter((y) => y.pair !== job.pair).concat(job));
+      await flushLeave(); done = !leaveQueue().some((y) => y.pair === job.pair);
+    }
     pushLocalOff();
     P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); L.save(); keys = null;
     if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e) {} } /* 3.56.0: Raupenzeit – Geteiltes vom früheren Schatz sofort abräumen */
-    if (!silent) { L.toast('Verbindung getrennt'); renderAll(); }
+    if (!silent) { L.toast(done ? 'Verbindung getrennt' : 'Hier getrennt. Beim Dienst wird gelöscht, sobald du wieder online bist.'); renderAll(); }
+  }
+  /* 3.75.0 (B9): Nach dem ersten Hallo des Gegenübers fragen, ob es wirklich der Schatz ist. Ja: Vorgemerktes übernehmen und die eigenen
+     Angaben schicken (wie bisher beim ersten Hallo). Nein: trennen. Ohne Antwort fragt die App beim nächsten Start erneut. */
+  let checkOpen = false;
+  function offerCheck() {
+    const p = P().partner; if (!p || !p.check || !p.name || checkOpen || !S().onboarded) return;
+    checkOpen = true;
+    L.openSheet('<h3>💞 Ist das dein Schatz?</h3><p class="about" style="margin-bottom:16px">Verbunden mit <b>' + L.esc(p.name) + '</b>. Erst wenn du das bestätigst, teilt die App deine Jahrestage, deinen Geburtstag und deine Vorlieben.</p>' +
+      '<div class="row"><button class="pill-btn ghost" data-no>Nein, trennen</button><button class="pill-btn primary" data-yes>Ja, das ist mein Schatz</button></div>', (sh) => {
+      sh.querySelector('[data-yes]').onclick = () => { checkOpen = false; L.closeSheet(); confirmPartner(true); };
+      sh.querySelector('[data-no]').onclick = () => { checkOpen = false; L.closeSheet(); confirmPartner(false); };
+    });
+  }
+  async function confirmPartner(ok) {
+    const p = P().partner; if (!p || !p.check) return;
+    if (!ok) { await leavePair(); return; }
+    const held = p.held; delete p.check; delete p.held; p.name = ''; L.save();
+    if (held) { try { await handleIncoming(Object.assign(held, { t: 'hello' }), Date.now()); } catch (e) {} } /* wie ein erstes Hallo: übernehmen, eigene Angaben schicken */
+    L.save(); renderAll();
   }
   function pairLink() { const p = P().partner; return (location.hostname === 'mojambaauto.github.io' ? 'https://app.schmetterlingsfutter.de/' : location.origin + location.pathname) + '?pair=' + fmtCode(p.pair, p.secret); }
 
   /* ---------- Nachrichten ---------- */
   const QUIET = { hello: 1, seen: 1, matchdone: 1 }; // kein Anstupsen: Begrüßung, Lesebestätigung, Abgleich
+  const HELD = ['dates', 'fam', 'pfad', 'reise']; /* 3.75.0 (B9): persönliche Angaben, die erst nach deinem Ja zum Gegenüber rausgehen */
   async function send(obj) {
     if (!paired()) throw new Error('Nicht verbunden');
+    const unsure = !!P().partner.check;
+    if (unsure && obj.t === 'hello') {
+      if (HELD.some((k) => obj[k] != null)) { const e = new Error('Erst bestätigen'); e.code = 'check'; throw e; } /* Absender versucht es später von selbst nochmal */
+      obj = Object.assign({}, obj); delete obj.pron;
+    }
     if (window.LZR) obj = window.LZR.attach(obj);
-    if (obj.t === 'hello' && window.LZW) obj = Object.assign({ likes: window.LZW.payload() }, obj);
+    if (obj.t === 'hello' && window.LZW && !unsure) obj = Object.assign({ likes: window.LZW.payload() }, obj);
     if (window.LZG2 && (obj.t === 'hello' || obj.t === 'msg')) obj = Object.assign({ g2k: Object.keys(window.LZG2.KINDS) }, obj); /* 3.71.1: auch Botschaften tragen die Spielarten mit */
     if (false) obj = obj; /* 3.69.0: Spielarten dieser Version – neue Spiele über zwei Handys erst, wenn beide sie kennen */
     const at = Date.now();
@@ -154,6 +206,15 @@
     const s = P(); const p = s.partner; const name = (obj.name || '').toString().slice(0, 18);
     if (p && Array.isArray(obj.g2k) && obj.t !== 'hello') { p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20)); if (window.LZG2 && window.LZG2.g2kGot) window.LZG2.g2kGot(); } /* 3.71.1 */
     if (obj.t === 'hello') {
+      /* 3.75.0 (B9): Noch nicht bestätigt – Angaben des Gegenübers nur vormerken (Name, Daten, Vorlieben …), nichts übernehmen, nichts zurückschicken */
+      if (p.check) {
+        const keep = Object.assign({}, obj); delete keep.seen; delete keep.react;
+        p.held = Object.assign({}, p.held || {}, keep); if (name) p.name = name;
+        if (Array.isArray(obj.g2k)) { p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20)); if (window.LZG2 && window.LZG2.g2kGot) window.LZG2.g2kGot(); }
+        if (Array.isArray(obj.seen)) gotSeen(obj.seen, created);
+        if (Array.isArray(obj.react)) gotReact(obj.react);
+        L.save(); setTimeout(offerCheck, 300); return true;
+      }
       const first = !p.name;
       if (name) p.name = name;
       if (typeof obj.pron === 'string') p.pron = obj.pron.slice(0, 20);
@@ -568,7 +629,7 @@
       const open = (rec.open || []).map((id) => deck.items.find((it) => it.id === id)).filter(Boolean);
       if (deck.common) noteCommon(deck, rec);
       html += '<div class="match-intro" style="padding-bottom:8px"><div class="match-emoji">' + (yes.length ? '💞' : '🫤') + '</div><h2>' + (yes.length ? yes.length + (deck.common ? (yes.length === 1 ? ' Gemeinsamkeit' : ' Gemeinsamkeiten') : ' Treffer') : (deck.common ? 'Noch nichts Gemeinsames' : 'Kein gemeinsames Ja')) + '</h2>' +
-        '<p class="about" style="font-size:17px">' + (yes.length ? (deck.hitText || 'Das wollt ihr beide. Alles andere bleibt geheim.') : (open.length ? 'Aber ihr seid beide bei ein paar Dingen offen – siehe unten.' : (deck.noneText || (deck.daily ? 'Heute nicht. Morgen gibt es neue Chancen – oder jemand gibt nach. 😉' : 'Vielleicht beim nächsten Mal. Papillon empfiehlt: Vielleicht großzügiger antippen.')))) + '</p></div>';
+        '<p class="about" style="font-size:17px">' + (yes.length ? (deck.hitText || 'Das wollt ihr beide. Was nur einer angetippt hat, zeigt die App nicht.') : (open.length ? 'Aber ihr seid beide bei ein paar Dingen offen – siehe unten.' : (deck.noneText || (deck.daily ? 'Heute nicht. Morgen gibt es neue Chancen – oder jemand gibt nach. 😉' : 'Vielleicht beim nächsten Mal. Papillon empfiehlt: Vielleicht großzügiger antippen.')))) + '</p></div>';
       if (yes.length) html += '<div class="match-list">' + yes.map((it) => matchItem(it, deck.yesLabel || 'Beide Ja', deck.adult)).join('') + '</div>';
       if (open.length) html += '<div class="eyebrow" style="margin-top:14px">' + L.esc(deck.openTitle || 'Beide offen dafür') + '</div><div class="match-list">' + open.map((it) => matchItem(it, deck.common && (rec.mine || []).indexOf(it.id) >= 0 ? 'Dein Ding, ' + name + ' ist neugierig' : (deck.openLabel || 'Vielleicht'), deck.adult)).join('') + '</div>';
       /* Mut-Karte: Themen, die nur mir wichtig sind, bleiben geheim – aber ich bekomme Hilfe, sie selbst anzusprechen */
@@ -825,7 +886,8 @@
       });
       return;
     }
-    L.confirmSheet('💞 Apps verbinden?', S().receiver + ' hat dir einen Verbindungs-Code geschickt. Jetzt verbinden?', 'Verbinden', () => { P().pendingPair = null; L.save(); doJoin(code); });
+    /* 3.75.0 (B9): Der Link kann von jedem stammen – nicht behaupten, er komme vom Schatz */
+    L.confirmSheet('💞 Apps verbinden?', 'Du hast einen Verbindungs-Code geöffnet. Verbinde nur, wenn ihn ' + (S().receiver || 'dein Schatz') + ' dir geschickt hat.', 'Verbinden', () => { P().pendingPair = null; L.save(); doJoin(code); });
   }
 
   /* ---------- Post (3.43.0): alles zwischen euch in einem Verlauf ----------
@@ -1148,7 +1210,8 @@
   $('nav-home').addEventListener('click', () => { renderHomeCards(); pull(); });
   $('nav-settings').addEventListener('click', renderSettingsCard);
   $('nav-time').addEventListener('click', renderGiftRadar);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(true); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { flushLeave(); pull(true); } });
+  window.addEventListener('online', () => { flushLeave(); }); /* 3.75.0: liegengebliebenes Trennen nachholen */
   window.addEventListener('focus', () => pull());
   setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 45000);
   $('obFinish').addEventListener('click', () => setTimeout(() => { renderAll(); offerPendingPair(); }, 80));
@@ -1158,9 +1221,10 @@
   if (window.LZF) { window.LZF.renderPiek(); window.LZF.renderGiftRadar && window.LZF.renderGiftRadar(); }
   /* Erst abholen, wenn alle Skripte geladen sind (naehe.js meldet eigene Nachrichtenarten an) */
   const firstPull = () => {
+    flushLeave(); /* 3.75.0: auch nach „Alles löschen“ (dann ist die App noch nicht eingerichtet) */
     if (!S().onboarded) return;
     if (/[?&]postfach=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} openFromPush(); } else pull(true);
-    setTimeout(offerPendingPair, 400); setTimeout(pushCheck, 1200);
+    setTimeout(offerPendingPair, 400); setTimeout(pushCheck, 1200); setTimeout(offerCheck, 900); /* 3.75.0 (B9): offene Bestätigung erneut anbieten */
   };
   if (document.readyState === 'complete') setTimeout(firstPull, 0); else window.addEventListener('load', firstPull);
 })();
