@@ -525,7 +525,7 @@
   function searchSheet(prefill) {
     L.openSheet('<h3>🔍 Selbst suchen</h3><p class="about" style="font-size:17px;margin-bottom:10px">Für alles, wofür die App noch keine Idee hat: Anlass, Hobby, Geschenk.</p>' + searchFormHtml('', prefill) +
       '<p class="about" style="font-size:16px;color:var(--text-muted);margin-top:10px"><span class="ad-note">Werbelink</span> – öffnet die Amazon-Suche im Browser. Bei einem Kauf erhält der Anbieter eine Provision.</p><div class="row" style="margin-top:12px"><button class="pill-btn ghost" data-cancel>Schließen</button></div>', (sh) => {
-      sh.querySelector('[data-cancel]').onclick = L.closeSheet; bindSearch(sh); const i = sh.querySelector('input'); setTimeout(() => i.focus(), 120);
+      sh.querySelector('[data-cancel]').onclick = L.closeSheet; bindSearch(sh); if (window.matchMedia && matchMedia('(pointer: fine)').matches) { const i = sh.querySelector('input'); setTimeout(() => i.focus(), 120); } else sh.setAttribute('data-ruhig', ''); /* 3.75.2: am Handy keine Tastatur von selbst – sonst 2× Zurück zum Schließen */
     });
   }
   function mountTips(container, key, title, n) {
@@ -938,7 +938,7 @@
   function handlePairParam() {
     const m = /[?&]pair=([^&]+)/.exec(location.search); if (!m) return;
     const code = decodeURIComponent(m[1]);
-    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
     if (paired()) { L.toast('Du bist schon verbunden. Erst trennen, um neu zu koppeln.'); return; }
     P().pendingPair = code; L.save();
     if (S().onboarded) offerPendingPair();
@@ -1305,7 +1305,7 @@
   const firstPull = () => {
     flushLeave(); /* 3.75.0: auch nach „Alles löschen“ (dann ist die App noch nicht eingerichtet) */
     if (!S().onboarded) return;
-    if (/[?&]postfach=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} openFromPush(); } else pull(true);
+    if (/[?&]postfach=1/.test(location.search)) { try { history.replaceState(history.state, '', location.pathname); } catch (e) {} openFromPush(); } else pull(true);
     setTimeout(offerPendingPair, 400); setTimeout(pushCheck, 1200); setTimeout(offerCheck, 900); /* 3.75.0 (B9): offene Bestätigung erneut anbieten */
   };
   if (document.readyState === 'complete') setTimeout(firstPull, 0); else window.addEventListener('load', firstPull);

@@ -353,7 +353,7 @@
   /* ---------- Geteilter Link ?gedicht=<id> ---------- */
   async function handleParam() {
     const m = /[?&]gedicht=(\d{1,9})/.exec(location.search); if (!m) return;
-    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
     C('bu_link_in');
     try {
       const r = await fetch(relay() + '/buehne/poem?id=' + m[1]).then((x) => x.json());
@@ -398,6 +398,6 @@
   render();
   handleParam();
   /* Nach der Einrichtung ein geteiltes Gedicht zeigen */
-  setInterval(() => { const b = L.S.buehne; if (b && b.pendingPoem && L.S.onboarded && !document.querySelector('#modal.open')) { const id = b.pendingPoem; delete b.pendingPoem; L.save(); history.replaceState(null, '', location.pathname + '?gedicht=' + id); handleParam(); } }, 3000);
+  setInterval(() => { const b = L.S.buehne; if (b && b.pendingPoem && L.S.onboarded && !document.querySelector('#modal.open')) { const id = b.pendingPoem; delete b.pendingPoem; L.save(); history.replaceState(history.state, '', location.pathname + '?gedicht=' + id); handleParam(); } }, 3000);
   window.LZBU = { SHOP_URL, open, load, render, writeSheet, mineSheet, giftSheet, mockup, PRODUCTS, PARTNERS, CLASSICS, _state: st, _data: () => data };
 })();

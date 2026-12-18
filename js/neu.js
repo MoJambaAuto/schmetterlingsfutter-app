@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.75.2', items: ['↩️ Die Zurück-Taste führt zuverlässig Schritt für Schritt zur Startseite – die App schließt erst nach dem Hinweis'] },
     { v: '3.75.0', items: ['🔒 Sicherheits-Update: Umzug, Verbinden und Spiele zu zweit sind besser geschützt', '💞 Neu verbunden? Beide Handys fragen einmal, ob das wirklich der Schatz ist – erst dann teilen sie Jahrestage, Geburtstag und Vorlieben und erst dann gehen Botschaften raus', '📲 Neu verbinden geht nur, wenn beide Handys aktualisiert sind', '✂️ Trennen klappt auch ohne Netz: Die App zeigt an, bis der Dienst das Löschen bestätigt hat'] },
     { v: '3.74.1', items: ['▶️ Neu unter ⚙️ „Papillon folgen“: der YouTube-Kanal'] },
     { v: '3.74.0', items: ['👀 Neu starten: „Erst mal reinschauen“ – sofort deine erste Botschaft, Namen später', '🔆 Neu unter ⚙️ Aussehen: Hoher Kontrast für bessere Lesbarkeit', '🦋 Neu unter ⚙️: „Euer Jahr“ – eure Zahlen als Rückblick zum Teilen'] },

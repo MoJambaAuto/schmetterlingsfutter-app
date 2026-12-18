@@ -266,7 +266,7 @@
   const greetLink = (text) => (location.hostname === 'mojambaauto.github.io' ? 'https://app.schmetterlingsfutter.de/' : location.origin + location.pathname) + '#gruss=' + b64u(JSON.stringify({ t: text, s: me() }));
   function handleGreet() {
     const m = /#gruss=([A-Za-z0-9_-]+)/.exec(location.hash); if (!m) return;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
     let g; try { g = JSON.parse(unb64u(m[1])); } catch (e) { return; }
     const text = String(g.t || '').slice(0, 300), from = String(g.s || '').slice(0, 18); if (!text) return;
     setTimeout(() => {

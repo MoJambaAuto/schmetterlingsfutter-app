@@ -43,23 +43,43 @@
     return false;
   }
 
-  /* Verlaufseinträge, die ohne Antippen entstehen, überspringt Chrome beim Zurück. Darum: nach jedem Zurück sofort
-     neu sichern und beim nächsten Antippen noch einmal „mit Geste“. */
-  let gesture = false, exitTimer = null;
-  const push = () => { try { history.pushState({ sfGuard: 1 }, '', location.href); } catch (e) {} };
-  const arm = () => push();
-  window.addEventListener('pointerdown', () => { if (!gesture) { push(); gesture = true; } }, true);
-  window.addEventListener('keydown', () => { if (!gesture) { push(); gesture = true; } }, true);
-  window.addEventListener('popstate', () => {
-    gesture = false;
-    const top = layers()[0];
-    if (top) { try { top.close(); } catch (e) {} push(); return; }
-    if (backInside()) { push(); return; }
-    if (!homeActive()) { L.showView('home'); window.scrollTo(0, 0); push(); return; }
-    /* Startseite: einmal warnen, beim zweiten Druck die App verlassen */
-    if (exitTimer) { history.back(); return; }
+  /* 3.75.2: Zurück-Taste neu (Maestro-Test 18.12.2026: Spielen → Karte → 2× Zurück schloss die App ohne Warnung;
+     „Nochmal Zurück drücken zum Beenden“ kam teils doppelt).
+     Ursache (Chrome-Quellcode, navigation_controller_impl.cc): Ein Verlaufseintrag, der nach einem Zurück ohne neues
+     Antippen entsteht, macht ALLE Einträge der App „überspringbar“ – der nächste Zurück-Druck springt über alle hinweg
+     und schließt die App. Ein Antippen hebt das wieder auf, darum fiel es nur beim schnellen Zurück auf.
+     Lösung: Einträge nur noch direkt beim Antippen anlegen (dann zählen sie sicher) und gleich einen Vorrat von PUFFER
+     Stück. Nach einem Zurück wird nie mehr nachgelegt. Jeder Eintrag kennt seine Nummer (state.i); beim Beenden-Hinweis
+     springt die App auf Eintrag 0, damit der zweite Druck sicher schließt, und nach 2,5 s wieder vor. */
+  const PUFFER = 6;
+  let cur = 0, top = 0, jump = null, exitTimer = null;
+  const mark = (i) => ({ sfGuard: 1, i });
+  try { history.replaceState(mark(0), '', location.href); } catch (e) {}
+  const activ = () => !navigator.userActivation || navigator.userActivation.isActive;
+  function topUp(e) {
+    if (e && e.isTrusted === false) return;
+    if (jump !== null || !activ()) return;
+    if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
+    try { while (cur < PUFFER) { cur++; history.pushState(mark(cur), '', location.href); } } catch (err) {}
+    top = cur;
+  }
+  const arm = () => topUp();
+  ['pointerup', 'click', 'touchend'].forEach((t) => window.addEventListener(t, topUp, true));
+  function go(target) { if (target === cur) return; jump = target; try { history.go(target - cur); } catch (e) { jump = null; } setTimeout(() => { jump = null; }, 1200); }
+  window.addEventListener('popstate', (e) => {
+    const s = e.state, prev = cur;
+    cur = s && s.sfGuard ? s.i : Math.max(0, cur - 1);
+    if (jump !== null) { if (cur === jump) jump = null; return; } /* eigener Sprung, keine Taste */
+    if (cur >= prev) return;
+    const top1 = layers()[0];
+    if (top1) { try { top1.close(); } catch (err) {} return; }
+    if (backInside()) return;
+    if (!homeActive()) { L.showView('home'); window.scrollTo(0, 0); return; }
+    /* Startseite: einmal warnen, der nächste Druck schließt die App */
     L.toast('Nochmal Zurück drücken zum Beenden');
-    exitTimer = setTimeout(() => { exitTimer = null; push(); }, 2500);
+    if (exitTimer) clearTimeout(exitTimer);
+    go(0);
+    exitTimer = setTimeout(() => { exitTimer = null; if (jump === null && cur === 0 && top > 0) go(top); }, 2500);
   });
   window.LZB = { layers, arm };
 })();

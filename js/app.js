@@ -89,9 +89,10 @@
   /* ---------- Sheet (Bottom-Modal) ---------- */
   function openSheet(html, onMount) {
     const m = $('modal'), sh = $('sheet');
-    sh.innerHTML = html; m.classList.add('open');
+    sh.innerHTML = html; m.classList.add('open'); sh.removeAttribute('data-ruhig');
     if (onMount) onMount(sh);
-    const first = sh.querySelector('input,textarea,button'); if (first) setTimeout(() => first.focus(), 50);
+    /* 3.75.2: data-ruhig = kein Eingabefeld von selbst fokussieren (am Handy ginge sonst gleich die Tastatur auf) */
+    const first = sh.querySelector(sh.hasAttribute('data-ruhig') ? 'button' : 'input,textarea,button'); if (first) setTimeout(() => first.focus(), 50);
   }
   function closeSheet() { $('modal').classList.remove('open'); $('sheet').innerHTML = ''; }
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeSheet(); });
