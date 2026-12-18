@@ -85,8 +85,10 @@
   /* ---------- Koppeln ---------- */
   /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Lesebestätigungen und Reaktionen gehören zu der Verbindung, in der die Nachricht
      ankam. Endet sie oder beginnt eine neue, vergisst die App die noch offenen. Der Verlauf bleibt, aber nichts davon geht an eine spätere
-     Verbindung. (sat = Sendezeit beim Gegenüber; nur daran hängen „gesehen“ und Reaktionen.) */
-  function forgetReceipts() { (P().inbox || []).forEach((m) => { delete m.sat; }); }
+     Verbindung. (sat = Sendezeit beim Gegenüber; nur daran hängen „gesehen“ und Reaktionen.)
+     Nachbesserung 4 (eigene Gegenprobe, 18.12.2026): Dasselbe gilt für laufende Spiele über zwei Handys – sie enden hier, ohne dass etwas
+     gesendet wird (js/spiele2.js pairEnded). Vorher legte die App sie im Spielraum einer neuen Verbindung ab. */
+  function forgetPairBound() { (P().inbox || []).forEach((m) => { delete m.sat; }); if (window.LZG2 && window.LZG2.pairEnded) { try { window.LZG2.pairEnded(); } catch (e) {} } }
   async function createPair() {
     const secret = randomCode(SECRET_LEN);
     /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): ck: 1 = diese App fragt vor dem Teilen. Der Dienst nimmt neue Kopplungen nur noch
@@ -94,7 +96,7 @@
     const r = await post('/pair/new', { dev: devId(), jt: await joinProof(secret), ck: 1 }, true);
     /* 3.75.0 (B9, Zweitprüfung 17.12.2026): Auch wer den Code verschickt, teilt erst nach „Ist das dein Schatz?“ – der Code könnte
        bei jemand anderem gelandet sein. Bestehende Paare haben kein check und bleiben, wie sie sind. */
-    forgetReceipts();
+    forgetPairBound();
     P().partner = { pair: r.pair, token: r.token, secret, role: 'a', joined: false, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null; return P().partner;
   }
@@ -103,7 +105,7 @@
     const r = await post('/pair/join', { pair: c.pair, dev: devId(), jt: await joinProof(c.secret), ck: 1 }, true); /* ck: diese App fragt erst (Dienst lässt ältere nicht mehr beitreten) */
     /* 3.75.0 (B9, Fachprüfung 17.12.2026): Ein Code kann von jedem stammen. Beim Beitritt geht nur dein Name raus; Jahrestage, Geburtstag,
        Vorlieben und Familiendaten erst, wenn du den Namen deines Gegenübers bestätigt hast (check, siehe offerCheck). */
-    forgetReceipts();
+    forgetPairBound();
     P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null;
     await send({ t: 'hello', name: S().sender });
@@ -138,7 +140,7 @@
       for (const x of leaveQueue()) { const r = await leaveSend(x); if (r) { leaveStore(leaveQueue().filter((y) => y.pair !== x.pair)); res = res === 'unknown' ? res : r; } }
       if (had && !leaveQueue().length) {
         renderAll(); /* Hinweis „wird nachgeholt“ ausblenden */
-        L.toast(res === 'ok' ? 'Trennen beim Dienst bestätigt ✓' : 'Trennen abgeschlossen: Der Dienst kennt die Verbindung nicht mehr.'); /* Nachbesserung 3: sagen, was der Dienst geantwortet hat */
+        L.toast(res === 'ok' ? 'Trennen beim Dienst bestätigt ✓' : 'Der Dienst kennt die Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt.'); /* Nachbesserung 3: sagen, was der Dienst geantwortet hat; Nachbesserung 4: neutral, 401 bestätigt kein Löschen */
       }
     } finally { leaving = false; }
     return leaveQueue().length === 0;
@@ -156,9 +158,9 @@
       if (state === 'lost' && !silent) { L.toast('Trennen hat nicht geklappt: kein Netz und kein Platz im Speicher. Bitte mit Internet noch einmal versuchen.'); return { state, job }; }
     }
     pushLocalOff();
-    P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); forgetReceipts(); L.save(); keys = null; /* Nachbesserung 3: offene Quittungen verwerfen */
+    P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); forgetPairBound(); L.save(); keys = null; /* Nachbesserung 3: offene Quittungen verwerfen */
     if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e) {} } /* 3.56.0: Raupenzeit – Geteiltes vom früheren Schatz sofort abräumen */
-    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : state === 'unknown' ? 'Hier getrennt. Der Dienst kennt diese Verbindung nicht mehr.' : 'Hier getrennt. Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter' + (online() ? '.' : ', sobald du wieder online bist.')); renderAll(); }
+    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : state === 'unknown' ? 'Hier getrennt. Der Dienst kennt diese Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt.' : 'Hier getrennt. Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter' + (online() ? '.' : ', sobald du wieder online bist.')); renderAll(); }
     return { state, job };
   }
   /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Der offene Code stammt aus einer älteren Version dieser App. Der Dienst nimmt ihn
@@ -264,7 +266,7 @@
       if (news) { L.save(); renderAll(); }
       else if (r.joined !== undefined && !light) renderAll();
     } catch (e) {
-      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetReceipts(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
+      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetPairBound(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
     } finally { pulling = false; }
   }
   async function handleIncoming(obj, created) {
@@ -393,7 +395,7 @@
     clearTimeout(seenTimer);
     seenTimer = setTimeout(async () => {
       /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Vor deinem „Ja, stimmt“ gehen weder Lesebestätigungen noch Reaktionen raus.
-         Sie bleiben offen und folgen nach dem Ja (renderAll ruft flushSeen); bei „Nein“ verwirft leavePair sie (forgetReceipts). */
+         Sie bleiben offen und folgen nach dem Ja (renderAll ruft flushSeen); bei „Nein“ verwirft leavePair sie (forgetPairBound). */
       if (!paired() || !joined() || !online() || P().partner.check) return;
       const s = P(); const todo = s.inbox.filter((m) => m.read && m.sat && !m.acked);
       const rx = s.inbox.filter((m) => m.sat && m.reactAcked === false); if (!todo.length && !rx.length) return;

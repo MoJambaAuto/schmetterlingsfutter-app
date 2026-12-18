@@ -19,6 +19,14 @@
 //             Speicher voll: Verbindung bleibt + ehrliche Meldung; „Alles löschen“ legt den Auftrag danach ab; Speicher dauerhaft gesperrt:
 //             ehrliche Meldung statt still neu laden, nachgeholt sobald online; danach neu koppeln. Nachbesserung 3: verweigert der
 //             Browser das Entfernen, sagt „Alles löschen“ das, statt „gelöscht“ zu melden.
+//         Nachbesserung 4: eine Sicherung trägt keine offenen Lesebestätigungen und Reaktionen mit, beim Einspielen (auch einer älteren)
+//             verwirft die App sie – die bestehende Verbindung bekommt nichts davon; trennt der Schatz (401 beim Abholen), verwirft die App
+//             die offenen, eine neue Verbindung bekommt nichts; „Alles löschen“ lädt nur bei bestätigtem Löschen still neu – kennt der
+//             Dienst die Verbindung nicht mehr oder steht die Bestätigung aus, sagt die App das (neutral: kein „gelöscht“).
+//             Eigene Gegenprobe: Spiele über zwei Handys gehören zu ihrer Verbindung – vor dem eigenen Ja bleibt der Spielraum zu, beim
+//             Trennen enden laufende Spiele hier (kein liegengebliebener Zug geht an eine neue Verbindung), eine neue Verbindung bekommt
+//             weder per Postfach noch per Spielraum ein Spiel der früheren; Sicherungen nur mit beendeten Spielen; ältere Versionen: beim Start
+//             enden Spiele, die vor der bestehenden Verbindung begannen.
 //         B5  Spielstände mit HTML, fremder Spielart oder Kennung werden verworfen; ein echter Spielstand kommt weiter an.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdtemp } from 'node:fs/promises'; import path from 'node:path';
 import os from 'node:os'; import { execSync } from 'node:child_process';
@@ -270,6 +278,114 @@ for (const roleLate of ['a', 'b']) {
   for (const X of [K, L, M]) await X.ctx.close().catch(() => {});
 }
 
+/* ---------- Nachbesserung 4 (Zweitprüfung Runde 4): Sicherungen und Trennen durch den Schatz ---------- */
+resetRate();
+{
+  const G = await phone('G4', 'localhost', { sender: 'Gil', receiver: 'Hana' }), H = await phone('H4', '127.0.0.1', { sender: 'Hana', receiver: 'Gil' });
+  await pairUp(G, H);
+  const log = sentLog(G);
+  /* ältere Sicherung (vor Nachbesserung 4, aus einer früheren Verbindung): Posteingang mit offener Lesebestätigung und offener Reaktion */
+  const t0 = Date.now();
+  const backup = Object.assign({}, await state(G), { inbox: [
+    { id: 'alt1', t: 'msg', text: 'Von früher', at: t0 - 864e5, read: true, sat: t0 - 864e5 - 5000, acked: false },
+    { id: 'alt2', t: 'msg', text: 'Auch von früher', at: t0 - 8e7, read: true, sat: t0 - 8e7 - 5000, acked: true, react: '❤️', reactAcked: false }],
+    /* dazu ein Spiel über zwei Handys aus jener Verbindung: nie angekündigt, Zug liegengeblieben (ginge als neues Spiel samt Einsatz raus) */
+    games2: { simp4: { id: 'simp4', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 1, prize: 'Einsatz aus der Sicherung', created: t0 - 864e5, updated: t0 - 864e5,
+      st: { card: { a: {}, b: {} }, dice: [3, 4, 5, 6, 1], held: [false, false, false, false, false], rolls: 0 }, unsent: true } } });
+  delete backup.partner; delete backup.deviceId; delete backup.pendingPair;
+  await G.page.setInputFiles('#fileImport', { name: 'sicherung.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await until(async () => /Sicherung einspielen/.test(await sheetText(G)), 3000);
+  await Promise.all([G.page.waitForEvent('load', { timeout: 15000 }), click(G, '#sheet [data-ok]')]);
+  await G.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(2800);
+  const sg = await state(G);
+  ok(!!sg.partner && !sg.partner.check && sg.inbox.some((m) => m.text === 'Von früher') && sg.inbox.some((m) => m.react === '❤️') && sg.inbox.every((m) => !m.sat), 'ältere Sicherung eingespielt: Verbindung bleibt, Verlauf und eigene Reaktion bleiben, offene Lesebestätigung und Reaktion verworfen');
+  const gi = (sg.games2 || {}).simp4 || {};
+  ok(gi.ab && gi.turn === 'done' && !gi.unsent && gi.prize === 'Einsatz aus der Sicherung', '… laufendes Spiel über zwei Handys aus der Sicherung: hier beendet, nichts wartet aufs Senden');
+  await ev(G, () => LZP.renderAll()); await sleep(2500);
+  await ev(G, () => window.LZEZ && LZEZ.probe()); await sleep(1500); await pull(H); await ev(H, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
+  const sentG = await opened(G, log);
+  ok(receiptsIn(sentG).length === 0, '… an die bestehende Verbindung geht keine alte Lesebestätigung oder Reaktion');
+  ok(!sentG.some((o) => o && o.t === 'spiel') && !(await ev(H, () => !!LZG2.games().simp4)), '… und kein Spiel aus der Sicherung (weder Postfach noch Spielraum)');
+  /* Sicherung erstellen, während eine Lesebestätigung offen ist: Sie kommt nicht mit */
+  await ev(H, () => LZP.send({ t: 'msg', text: 'Noch ungelesen' })); await pull(G);
+  ok(!!(await inFor(G, 'Noch ungelesen')).sat, 'neue Botschaft: Lesebestätigung offen (sat)');
+  await ev(G, () => { LZG2.games().sexp4 = { id: 'sexp4', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: '', created: Date.now(), updated: Date.now(), annc: 1,
+    st: { card: { a: {}, b: {} }, dice: [2, 2, 3, 4, 6], held: [false, false, false, false, false], rolls: 0 } }; LZ.save(); });
+  const [dl] = await Promise.all([G.page.waitForEvent('download', { timeout: 10000 }), click(G, '#btnExport')]);
+  const exp = JSON.parse(await readFile(await dl.path(), 'utf8'));
+  const eg = (exp.games2 || {}).sexp4 || {};
+  ok(eg.ab && eg.turn === 'done' && !('unsent' in eg) && !(await ev(G, () => LZG2.games().sexp4.ab)), 'Sicherung erstellen: laufendes Spiel über zwei Handys darin nur beendet, auf dem Handy läuft es weiter');
+  ok(Array.isArray(exp.inbox) && exp.inbox.some((m) => m.text === 'Noch ungelesen') && exp.inbox.every((m) => !('sat' in m)) && !('partner' in exp) && !('deviceId' in exp), 'Sicherung erstellen: Verlauf drin, aber weder Verbindung noch offene Lesebestätigungen');
+  ok(!!(await inFor(G, 'Noch ungelesen')).sat, '… auf dem Handy selbst bleibt die offene Lesebestätigung (für die bestehende Verbindung)');
+
+  /* Restrisiko 4: Trennt der Schatz, verwirft die App beim nächsten Abholen (401) die offenen – eine spätere Verbindung bekommt nichts */
+  const J = await phone('J4', 'localhost', { sender: 'Jo', receiver: 'Ida' }), I = await phone('I4', '127.0.0.1', { sender: 'Ida', receiver: 'Jo' });
+  await pairUp(J, I);
+  const logJ = sentLog(J);
+  await J.ctx.route('**/msg/send', (r) => r.abort()); /* Senden klappt gerade nicht: Lesebestätigung und Reaktion bleiben offen */
+  await ev(I, () => LZP.send({ t: 'msg', text: 'Liest du das? (401)' })); await pull(J);
+  await ev(J, () => { const m = LZP.P().inbox.find((x) => x.text === 'Liest du das? (401)'); if (m) LZP.react(m, '😂'); }); await sleep(2500);
+  let mj = await inFor(J, 'Liest du das? (401)');
+  ok(!!mj.sat && mj.read && !mj.acked && mj.reactAcked === false, 'Lesebestätigung und Reaktion offen (Senden schlug fehl)');
+  await ev(I, () => LZP.leavePair()); await sleep(300);
+  await J.ctx.unroute('**/msg/send');
+  await pull(J); await sleep(500);
+  const sj = await state(J); mj = (sj.inbox || []).find((m) => m.text === 'Liest du das? (401)') || {};
+  ok(!sj.partner && mj.text && !mj.sat && mj.react === '😂', 'Schatz trennt (Dienst antwortet 401): hier getrennt, offene Lesebestätigung und Reaktion verworfen, Verlauf bleibt');
+  logJ.splice(0);
+  const N = await phone('N4', '127.0.0.1', { sender: 'Nea', receiver: 'Jo' });
+  await pairUp(J, N); await sleep(2500);
+  ok(!!(await state(J)).partner && !(await state(J)).partner.check && receiptsIn(await opened(J, logJ)).length === 0, '… eine neue Verbindung bekommt nichts davon');
+  for (const X of [G, H, J, I, N]) await X.ctx.close().catch(() => {});
+}
+
+/* ---------- Nachbesserung 4 (eigene Gegenprobe): Spiele über zwei Handys gehören zu ihrer Verbindung ----------
+   Vorher legte die App beim Öffnen des Spielraums jedes laufende Spiel dort ab – auch eines aus einer früheren Verbindung –, und die App
+   eines neuen Gegenübers stellte es her („Spielstand wiederhergestellt“, samt Einsatz), schon vor „Ist das dein Schatz?“. */
+resetRate();
+{
+  const wuerfel = (d) => ({ card: { a: {}, b: {} }, dice: d, held: [false, false, false, false, false], rolls: 0 });
+  const K = await phone('K5', 'localhost', { sender: 'Kai', receiver: 'Lou' }), Lq = await phone('L5', '127.0.0.1', { sender: 'Lou', receiver: 'Kai' });
+  await pairUp(K, Lq);
+  /* laufendes Spiel mit L (im Spielraum abgelegt) und ein zweites, dessen Zug im Funkloch liegenblieb (nie angekündigt) */
+  await K.ctx.route('**/msg/send', (r) => r.abort());
+  await ev(K, (st) => { const gs = LZG2.games(), t = Date.now();
+    gs.salt5 = { id: 'salt5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: 'Einsatz von früher', created: t, updated: t, st: st[0], annc: 1 };
+    gs.sun5 = { id: 'sun5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 1, prize: 'Liegengeblieben', created: t, updated: t, st: st[1], unsent: true };
+    LZ.save(); }, [wuerfel([3, 4, 5, 6, 1]), wuerfel([1, 1, 2, 2, 6])]);
+  await ev(K, () => LZP.leavePair()); await sleep(500); await K.ctx.unroute('**/msg/send');
+  const gk = await ev(K, () => LZG2.games());
+  ok(!(await state(K)).partner && gk.salt5.ab && gk.salt5.turn === 'done' && gk.sun5.ab && !gk.sun5.unsent, 'Trennen: laufende Spiele über zwei Handys enden hier, liegengebliebener Zug wird nicht mehr gesendet');
+  /* neue Verbindung K ↔ M, noch niemand hat „Ja“ gesagt */
+  const M = await phone('M5', '127.0.0.1', { sender: 'Mia', receiver: 'Kai' });
+  const frames = []; K.page.on('websocket', (w) => { frames.push('open'); w.on('framesent', (f) => frames.push(String(f.payload).slice(0, 40))); });
+  const logK = sentLog(K);
+  const cM = await code(K); await ev(M, (k) => LZP.doJoin(k), cM); await sleep(800); await pull(K); await sleep(400);
+  ok((await state(K)).partner.check && (await state(M)).partner.check, 'K und M gekoppelt, beide noch unbestätigt');
+  await ev(K, () => window.LZEZ && LZEZ.probe()); await sleep(1500); await ev(M, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
+  ok(frames.length === 0, 'vor dem eigenen Ja öffnet die App den Spielraum nicht');
+  ok(!(await ev(M, () => Object.keys(LZG2.games()).some((k) => k === 'salt5' || k === 'sun5'))), 'neue Verbindung (unbestätigt) bekommt kein Spiel der früheren');
+  for (const Z of [K, M]) if (await asked(Z)) { await click(Z, '#sheet [data-yes]'); await sleep(900); }
+  await pull(K); await pull(M); await sleep(300);
+  ok(!(await state(K)).partner.check && !(await state(M)).partner.check, 'K und M haben beide bestätigt');
+  await ev(K, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await pull(M); await ev(M, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
+  const sentK = await opened(K, logK);
+  ok(frames.includes('open') && !sentK.some((o) => o && o.t === 'spiel') && !(await ev(M, () => Object.keys(LZG2.games()).some((k) => k === 'salt5' || k === 'sun5'))), 'nach dem Ja: Spielraum offen, die neue Verbindung bekommt trotzdem kein Spiel der früheren (weder Postfach noch Spielraum)');
+  /* ältere Versionen ließen Spiele einer früheren Verbindung laufen: Beim Start enden die, die vor der bestehenden Verbindung begannen */
+  const since = Date.parse((await state(K)).partner.since);
+  await ev(K, (a) => { const gs = LZG2.games();
+    gs.sleg5 = { id: 'sleg5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 3, prize: 'Aus älterer Version', created: a.since - 864e5, updated: a.since - 864e5, st: a.st[0], annc: 1 };
+    gs.snow5 = { id: 'snow5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: '', created: a.since + 1000, updated: Date.now(), st: a.st[1], annc: 1 };
+    LZ.save(); }, { since, st: [wuerfel([6, 6, 5, 4, 3]), wuerfel([2, 3, 4, 5, 6])] });
+  await K.page.reload(); await K.page.waitForFunction(() => window.LZP && window.LZG2, null, { timeout: 15000 }); await sleep(800);
+  const gk2 = await ev(K, () => LZG2.games());
+  ok(gk2.sleg5.ab && gk2.sleg5.turn === 'done' && !gk2.snow5.ab && gk2.snow5.turn === 'b', 'Neustart: Spiel von vor der Verbindung endet hier, Spiel der bestehenden Verbindung läuft weiter');
+  await ev(K, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await ev(M, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
+  const gm = await ev(M, () => LZG2.games());
+  ok(!!gm.snow5 && !gm.sleg5, '… M stellt nur das Spiel der bestehenden Verbindung aus dem Spielraum her (Spielraum funktioniert)');
+  for (const X of [K, Lq, M]) await X.ctx.close().catch(() => {});
+}
+
 /* ---------- Mischpaar: neue App verschickt den Code, alte App öffnet ihn → Dienst verlangt das Update ---------- */
 const N1 = await phone('N1 neu', 'localhost', { sender: 'Ina', receiver: 'Jo', myBirthday: '1988-08-08', myLikes: ['kochen'] });
 const O1 = await phone('O1 alt', '127.0.0.1', { sender: 'Jo', receiver: 'Ina', anniversary: '2018-03-03' }, { old: true });
@@ -392,7 +508,7 @@ const X1 = await phone('X1', 'localhost', { sender: 'Xia', receiver: 'Yan' }), Y
 await pairUp(X1, Y1);
 await ev(Y1, () => LZP.leavePair()); await sleep(300);
 const x1st = await ev(X1, () => LZP.leavePair().then((r) => r.state)), x1t = await toasts(X1);
-ok(x1st === 'unknown' && x1t.includes('Der Dienst kennt diese Verbindung nicht mehr') && !/Verbindung getrennt|gelöscht/.test(x1t) && !(await state(X1)).partner, 'Schatz hat schon getrennt: hier getrennt, „Der Dienst kennt diese Verbindung nicht mehr“ (kein „gelöscht“)');
+ok(x1st === 'unknown' && x1t.includes('Der Dienst kennt diese Verbindung nicht mehr') && x1t.includes('nicht bestätigt') && !/Verbindung getrennt|gelöscht/.test(x1t) && !(await state(X1)).partner, 'Schatz hat schon getrennt: hier getrennt, „Der Dienst kennt diese Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt“ (kein „gelöscht“)');
 ok((await ev(X1, () => localStorage.getItem('sf.leave'))) === null, '… kein Auftrag offen');
 /* dasselbe beim Nachholen: offline getrennt, der Schatz trennt inzwischen, wieder online */
 const X2 = await phone('X2', 'localhost', { sender: 'Xen', receiver: 'Yva' }), Y2 = await phone('Y2', '127.0.0.1', { sender: 'Yva', receiver: 'Xen' });
@@ -402,7 +518,7 @@ ok(await ev(X2, () => LZP.leavePair().then((r) => r.state)) === 'later', 'offlin
 await ev(Y2, () => LZP.leavePair()); await sleep(300);
 await X2.ctx.setOffline(false); await ev(X2, () => window.dispatchEvent(new Event('online'))); await sleep(1500);
 const x2t = await toasts(X2);
-ok((await ev(X2, () => localStorage.getItem('sf.leave'))) === null && x2t.includes('Der Dienst kennt die Verbindung nicht mehr') && !x2t.includes('bestätigt ✓'), 'beim Nachholen: „Trennen abgeschlossen: Der Dienst kennt die Verbindung nicht mehr“, kein „bestätigt“');
+ok((await ev(X2, () => localStorage.getItem('sf.leave'))) === null && x2t.includes('Der Dienst kennt die Verbindung nicht mehr') && x2t.includes('nicht bestätigt') && !x2t.includes('bestätigt ✓') && !x2t.includes('abgeschlossen'), 'beim Nachholen: „Der Dienst kennt die Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt“ (neutral, kein „bestätigt ✓“, kein „abgeschlossen“)');
 
 /* Speicher voll und offline: nicht still trennen */
 const V = await phone('V', 'localhost', { sender: 'Vic', receiver: 'Wim' }), W = await phone('W', '127.0.0.1', { sender: 'Wim', receiver: 'Vic' });
@@ -423,8 +539,12 @@ await pairUp(R, S);
 const rpart = (await state(R)).partner, rdev = await devOf(R);
 await R.ctx.route('**/pair/leave', (r) => r.abort());
 await ev(R, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'sf.leave' && localStorage.getItem('luzifer.v2')) throw new DOMException('voll', 'QuotaExceededError'); return set.call(this, k, v); }; });
-await click(R, '#btnReset'); await sleep(300);
-await Promise.all([R.page.waitForEvent('load', { timeout: 15000 }), click(R, '#sheet [data-ok]')]);
+let reloadedR = false; R.page.once('load', () => { reloadedR = true; });
+await click(R, '#btnReset'); await sleep(300); await click(R, '#sheet [data-ok]'); await sleep(1500);
+const wr = await sheetText(R);
+ok(!reloadedR && /Beim Dienst noch nicht gelöscht/.test(wr) && /Auf diesem Handy ist alles gelöscht/.test(wr) && /noch nicht bestätigt/.test(wr) && /versucht es weiter/.test(wr), '„Alles löschen“, Dienst nicht erreichbar: sagt „noch nicht bestätigt“, statt still neu zu laden (Nachbesserung 4)');
+/* Ältere Fassungen laden still neu (dann ist kein Hinweis offen) – der Test meldet das oben als Fehler und läuft weiter */
+if (wr) await Promise.all([R.page.waitForEvent('load', { timeout: 15000 }), click(R, '#sheet [data-close]')]);
 await R.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(800);
 const rq = await ev(R, () => JSON.parse(localStorage.getItem('sf.leave') || '[]'));
 ok(rq.length === 1 && rq[0].pair === rpart.pair && !(await state(R)).partner, '„Alles löschen“: Auftrag danach abgelegt, Paar hier weg');
@@ -467,6 +587,17 @@ ok(await ev(R3, () => localStorage.getItem('luzifer.v2') !== null), 'die Daten s
 await Promise.all([R3.page.waitForEvent('load', { timeout: 15000 }), click(R3, '#sheet [data-close]')]);
 await pull(S3); ok(!(await state(S3)).partner, 'S3 merkt die Trennung');
 
+/* Nachbesserung 4: „Alles löschen“, der Schatz hat schon getrennt – vorher lud die App still neu, obwohl der Datenschutzhinweis die Auskunft zusagt */
+const R4 = await phone('R4', 'localhost', { sender: 'Rob', receiver: 'Sue' }), S4 = await phone('S4', '127.0.0.1', { sender: 'Sue', receiver: 'Rob' });
+await pairUp(R4, S4);
+await ev(S4, () => LZP.leavePair()); await sleep(300);
+let reloaded4 = false; R4.page.once('load', () => { reloaded4 = true; });
+await click(R4, '#btnReset'); await sleep(300); await click(R4, '#sheet [data-ok]'); await sleep(1500);
+const w4 = await sheetText(R4);
+ok(!reloaded4 && /Auf diesem Handy gelöscht/.test(w4) && /Auf diesem Handy ist alles gelöscht/.test(w4) && /Der Dienst kennt eure Verbindung nicht mehr/.test(w4) && /nicht bestätigt/.test(w4) && !/beim Dienst gelöscht/i.test(w4), '„Alles löschen“, Schatz hatte schon getrennt: „Der Dienst kennt eure Verbindung nicht mehr … nicht bestätigt“, statt still neu zu laden');
+ok(await ev(R4, () => { const s = JSON.parse(localStorage.getItem('luzifer.v2') || '{}'); return s.sender !== 'Rob' && !s.partner && localStorage.getItem('sf.leave') === null; }), '… Daten hier gelöscht, kein Auftrag offen');
+if (w4) await Promise.all([R4.page.waitForEvent('load', { timeout: 15000 }), click(R4, '#sheet [data-close]')]);
+
 /* Neustart statt online-Ereignis */
 const E2 = await phone('E2', 'localhost', { sender: 'Eli', receiver: 'Fin' }), F2 = await phone('F2', '127.0.0.1', { sender: 'Fin', receiver: 'Eli' });
 await pairUp(E2, F2);
@@ -474,7 +605,7 @@ const fpart = (await state(F2)).partner, fdev = await devOf(F2);
 await F2.ctx.setOffline(true); await ev(F2, () => LZP.leavePair(true)); await sleep(300);
 await F2.ctx.setOffline(false); await F2.page.reload(); await F2.page.waitForFunction(() => window.LZP, null, { timeout: 15000 }); await sleep(1500);
 ok((await ev(F2, () => localStorage.getItem('sf.leave'))) === null && await relayStatus(fpart, fdev) === 401, 'nach Neustart nachgeholt');
-for (const X of [T, U, T2, U2, X1, Y1, X2, Y2, V, W, R, S, R2, S2, R3, S3, E2, F2]) await X.ctx.close().catch(() => {});
+for (const X of [T, U, T2, U2, X1, Y1, X2, Y2, V, W, R, S, R2, S2, R3, S3, R4, S4, E2, F2]) await X.ctx.close().catch(() => {});
 
 /* ---------- B5: Spielstände prüfen ---------- */
 resetRate();

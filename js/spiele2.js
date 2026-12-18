@@ -229,6 +229,26 @@
   setTimeout(() => { if (anyUnsent()) unsentLater(); }, 4000);
   window.addEventListener('online', () => setTimeout(retryUnsent, 800));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(retryUnsent, 800); });
+  /* Nachbesserung 4 (eigene Gegenprobe, 18.12.2026): Ein Spiel über zwei Handys gehört zu der Verbindung, in der es begann. Bisher legte die
+     App beim Öffnen des Spielraums jedes laufende Spiel dort ab (onReady unten), auch eines aus einer früheren Verbindung – die App eines
+     neuen Gegenübers stellte es als „Spielstand wiederhergestellt“ her, samt Einsatz, schon vor „Ist das dein Schatz?“. Ein liegengebliebener
+     Zug (unsent) ging nach dem Ja von selbst an die neue Verbindung. Jetzt enden laufende Spiele über zwei Handys auf diesem Handy, sobald
+     die Verbindung endet oder eine neue beginnt (Aufruf aus partner.js forgetPairBound) – ohne etwas zu senden; der Verlauf bleibt. */
+  const endHere = (g) => { if (live2(g)) { g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; g.updated = Date.now(); } g.unsent = false; delete g.kfPending; };
+  function pairEnded() {
+    const ended = Object.values(store()).filter((g) => g && g.mode === 'relay' && (live2(g) || g.unsent));
+    if (!ended.length) return 0;
+    ended.forEach(endHere); L.save(); if (curId) render(); refreshOutside();
+    return ended.length;
+  }
+  /* Ältere Versionen ließen solche Spiele weiterlaufen. Beim Start enden deshalb Spiele, die vor der bestehenden Verbindung begannen
+     (partner.since; 10 Minuten Spielraum für abweichende Uhren – ein empfangenes Spiel trägt die Zeit des Dienstes). */
+  (function endEarlier() {
+    const p = P() && P().P().partner, t0 = p && Date.parse(p.since || '');
+    if (!t0) return;
+    const old = Object.values(store()).filter((g) => g && live2(g) && g.created && g.created < t0 - 6e5);
+    if (old.length) { old.forEach(endHere); L.save(); }
+  })();
 
   /* ---------- Zug abschließen ---------- */
   async function commit(g, opts) {
@@ -1363,7 +1383,7 @@
   })();
   const style = document.createElement('style'); style.textContent = CSS(); document.head.appendChild(style);
   hook();
-  window.LZG2 = { g2kGot, askKinds, helpShow, die3d, bfly, PC, newGame, open, games: store, received, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
+  window.LZG2 = { g2kGot, askKinds, helpShow, die3d, bfly, PC, newGame, open, games: store, received, pairEnded, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
     kf: { start: kfStart, roll: kfRoll, moves: kfMoves, apply: kfApply, sum: kfSum, home: kfHome } /* 3.69.0: Testhilfe Königsflug */ };
 
   function CSS() { return `
