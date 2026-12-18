@@ -45,7 +45,7 @@ const TOOLS = [
   {
     name: 'fund_des_tages',
     title: 'Papillons Fund des Tages',
-    description: 'Gibt den neuesten „Fund des Tages“ von schmetterlingsfutter.de zurück: ein kurioses, witziges Geschenk (z. B. zum Wichteln) mit Beschreibung und Amazon-Link. Der Link ist ein Partnerlink.',
+    description: 'Gibt den neuesten „Fund des Tages“ von schmetterlingsfutter.de zurück: ein kurioses, witziges Geschenk (z. B. zum Wichteln) mit Beschreibung und Link zur Fund-Seite auf schmetterlingsfutter.de (dort führt ein Amazon-Partnerlink zum Produkt).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
   }
@@ -79,12 +79,15 @@ export async function werkzeug(name, args, fetcher = fetch, datum = heuteBerlin(
   }
   if (name === 'fund_des_tages') {
     const d = await holeJson(FEED_FUNDE, fetcher);
-    const liste = (Array.isArray(d) ? d : []).filter((f) => f && f.datum && f.datum <= datum && f.titel && f.link).sort((a, b) => (a.datum < b.datum ? 1 : -1));
+    const liste = (Array.isArray(d) ? d : []).filter((f) => f && f.datum && f.datum <= datum && f.titel && /^f-\d{4}-[a-z0-9-]+$/.test(f.slug || '')).sort((a, b) => (a.datum < b.datum ? 1 : -1));
     const f = liste[0];
     if (!f) throw new Error('kein fund');
     const seite = `https://schmetterlingsfutter.de/funde/${f.slug}/`;
-    return text(`Papillons Fund des Tages (${f.datum}): ${f.titel}\n${f.text_p || ''}\n\nZum Produkt (Amazon-Partnerlink): ${f.link}\nMehr Funde: ${seite}`,
-      { datum: f.datum, titel: f.titel, beschreibung: f.text_p || '', link: f.link, seite, hinweis: 'Amazon-Partnerlink' });
+    /* Prüfung 17.12.2026: kein direkter Amazon-Partnerlink in ChatGPT (Amazon: Links nur auf eigenen, angemeldeten Seiten;
+       OpenAI 5.4: keine Werbung). Die Fund-Seite trägt Kennzeichnung und Partnerlink. */
+    const beschreibung = String(f.text_p || '').replace(/\s*Der Knopf führt[^.]*\.\s*$/, '');
+    return text(`Papillons Fund des Tages (${f.datum}): ${f.titel}\n${beschreibung}\n\nZum Fund: ${seite}`,
+      { datum: f.datum, titel: f.titel, beschreibung, seite });
   }
   return null;
 }

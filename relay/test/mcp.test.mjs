@@ -21,6 +21,9 @@ for (const name of ['paarfrage_heute', 'spielidee', 'fund_des_tages']) {
   const t = r.result && r.result.content && r.result.content[0].text;
   ok(s === 200 && !r.result.isError && t && t.length > 20, `${name}: ${t ? t.split('\n')[0] : '—'}`);
 }
+[s, r] = await rufe({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'fund_des_tages', arguments: {} } });
+{ const t = r.result.content[0].text, sc = r.result.structuredContent || {};
+  ok(!/amazon\./i.test(t) && !sc.link && /^https:\/\/schmetterlingsfutter\.de\/funde\/f-\d{4}-[a-z0-9-]+\/$/.test(sc.seite || ''), 'fund_des_tages: nur eigene Fund-Seite, kein direkter Amazon-Link'); }
 [s, r] = await rufe({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'spielidee', arguments: { zufall: true } } });
 ok(s === 200 && !r.result.isError, 'spielidee zufall');
 [s, r] = await rufe({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'gibtsnicht' } });
