@@ -837,7 +837,7 @@
       '<div class="field"><label>Wofür?</label><div class="chips big" id="idKind"></div></div>' +
       '<div class="field"><label for="idText">Deine Idee</label><textarea id="idText" maxlength="240" rows="3" placeholder="z. B. Sternschnuppen zählen auf dem Balkon"></textarea></div>' +
       (S().intim ? '<label class="check"><input type="checkbox" id="idAdult"> Nur für Zweisamkeit (18+)</label>' : '') +
-      '<p class="about" style="margin:6px 0 14px">Wird ohne Namen gesendet. Gute Ideen kommen für alle Paare in die App.</p>' +
+      '<p class="about" style="margin:6px 0 14px">Wird ohne Namen gesendet. Gute Ideen kommen für alle Paare in die App. <a href="privacy.html#einsendungen">Datenschutz und Widerruf</a></p>' + /* 3.75.4: Hinweis vor dem Absenden (Art. 7 Abs. 3 DSGVO) */
       '<div class="row"><button class="pill-btn ghost" data-cancel>Abbrechen</button><button class="pill-btn primary" data-ok>Spenden</button></div>', (sh) => {
       const box = sh.querySelector('#idKind');
       const draw = () => { box.innerHTML = IDEA_KINDS.map((x) => '<button type="button" data-k="' + x[0] + '"' + (x[0] === k ? ' class="on"' : '') + '>' + x[1] + '</button>').join(''); box.querySelectorAll('button').forEach((b) => b.onclick = () => { k = b.dataset.k; draw(); }); };
@@ -869,6 +869,7 @@
     L.openSheet('<h3>🚩 Melden</h3>' + (quote ? '<p class="about" style="margin-bottom:14px">„' + L.esc(L.fmt(quote)) + '“</p>' : '') +
       '<div class="field"><label>Was stört?</label><div class="chips big" id="rpKind"></div></div>' +
       '<div class="field"><label for="rpText">' + (quote ? 'Magst du mehr dazu sagen?' : 'Was ist passiert?') + '</label><textarea id="rpText" maxlength="140" rows="2"></textarea></div>' +
+      '<p class="about" style="margin:6px 0 14px">Wird ohne Namen gesendet. <a href="privacy.html#einsendungen">Datenschutz und Widerruf</a></p>' + /* 3.75.4: Hinweis vor dem Absenden */
       '<div class="row"><button class="pill-btn ghost" data-cancel>Abbrechen</button><button class="pill-btn primary" data-ok>Melden</button></div>', (sh) => {
       const box = sh.querySelector('#rpKind');
       const draw = () => { box.innerHTML = REPORT_KINDS.map((x) => '<button type="button" data-k="' + x[0] + '"' + (x[0] === k ? ' class="on"' : '') + '>' + x[1] + '</button>').join(''); box.querySelectorAll('button').forEach((b) => b.onclick = () => { k = b.dataset.k; draw(); }); };
