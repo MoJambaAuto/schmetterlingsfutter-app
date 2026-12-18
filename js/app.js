@@ -691,8 +691,27 @@
   $('togMotion').onclick = () => { S.motion = !S.motion; save(); setToggle('togMotion', S.motion); applyTheme(); };
   $('togHaptic').onclick = () => { S.haptic = !S.haptic; save(); setToggle('togHaptic', S.haptic); haptic([40, 60, 40]); };
   $('btnWrite2').onclick = () => writeOwn(() => renderOwnMsgs());
+  /* Nachbesserung 4 (Zweitprüfung Runde 4, 18.12.2026): Offene Lesebestätigungen und Reaktionen gehören zu der Verbindung, in der die
+     Nachricht ankam (sat = Sendezeit beim Gegenüber, siehe partner.js forgetPairBound). Eine Sicherung trägt sie nicht mit, und beim
+     Einspielen – auch älterer Sicherungen – verwirft die App sie. Sonst gingen sie nach dem Einspielen an die gerade bestehende, womöglich
+     neue Verbindung. Der Verlauf bleibt.
+     Ebenso laufende Spiele über zwei Handys (js/spiele2.js pairEnded): Eine Sicherung trägt sie nur beendet mit, beim Einspielen enden sie.
+     Sonst legte die App sie im Spielraum der bestehenden Verbindung ab, und deren Gegenüber bekam sie samt Einsatz. */
+  const noReceipts = (list) => (Array.isArray(list) ? list : []).map((m) => { if (!m || typeof m !== 'object') return m; const c = Object.assign({}, m); delete c.sat; return c; });
+  const pastGames = (gs) => {
+    if (!gs || typeof gs !== 'object') return gs;
+    const out = {};
+    Object.keys(gs).forEach((k) => {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+      const g = gs[k]; if (!g || typeof g !== 'object' || g.mode !== 'relay') { out[k] = g; return; }
+      const c = Object.assign({}, g); if (c.turn !== 'done' && !c.ab) { c.ab = true; c.finished = true; c.turn = 'done'; c.winner = null; }
+      delete c.unsent; delete c.kfPending; out[k] = c;
+    });
+    return out;
+  };
   $('btnExport').onclick = () => {
     const copy = Object.assign({}, S); delete copy.partner; delete copy.deviceId; delete copy.pendingPair; // Verbindung ist gerätegebunden
+    copy.inbox = noReceipts(S.inbox); if (S.games2) copy.games2 = pastGames(S.games2);
     const blob = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'schmetterlingsfutter-sicherung-' + todayKey() + '.json';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Sicherung erstellt');
@@ -705,13 +724,50 @@
       try {
         const data = JSON.parse(rd.result);
         if (!data || typeof data !== 'object' || !data.sender || !Array.isArray(data.coupons)) throw new Error('format');
-        delete data.partner; delete data.deviceId; delete data.pendingPair;
+        delete data.partner; delete data.deviceId; delete data.pendingPair; data.inbox = noReceipts(data.inbox); if (data.games2) data.games2 = pastGames(data.games2);
         confirmSheet('Sicherung einspielen?', 'Die aktuellen Daten auf diesem Gerät werden ersetzt. Eine bestehende Partner-Verbindung bleibt.', 'Einspielen', () => { const keep = { partner: S.partner, deviceId: S.deviceId }; S = Object.assign(defaults(), data, keep); S.onboarded = true; save(); location.reload(); });
       } catch (err) { toast('Datei nicht lesbar – ist es eine Schmetterlingsfutter-Sicherung?'); }
     };
     rd.readAsText(f); e.target.value = '';
   });
-  $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => { if (window.LZP) { try { await window.LZP.leavePair(true); } catch (e) {} } try { localStorage.removeItem(STORE_KEY); } catch (e) {} location.reload(); }, true);
+  $('btnReset').onclick = () => confirmSheet('Wirklich alles löschen?', 'Namen, Favoriten, eigene Botschaften, Gutscheine, Jahrestag und eine Partner-Verbindung werden entfernt. Das lässt sich nicht rückgängig machen.', 'Alles löschen', async () => {
+    let lv = null; if (window.LZP) { try { lv = await window.LZP.leavePair(true); } catch (e) {} }
+    const gone = wipeLocal();
+    S = defaults(); /* Nachbesserung 2: auch im Speicher leeren – bleibt die App offen (Warnung unten), schriebe ein späteres save() sonst alles zurück */
+    /* 3.75.0: jetzt ist Platz für den Löschauftrag. Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Klappt auch der zweite Versuch nicht
+       (Speicher gesperrt), nicht still neu laden – sagen, dass die Verbindung beim Dienst noch besteht, und weiter versuchen, solange die App offen ist. */
+    const lost = !!(lv && lv.state === 'lost' && !(window.LZP.leaveRemember && window.LZP.leaveRemember(lv.job)));
+    /* Nachbesserung 4 (Zweitprüfung Runde 4, 18.12.2026): still neu laden nur, wenn der Dienst das Löschen bestätigt hat (oder es keine
+       Verbindung gab). Kennt er die Verbindung nicht mehr oder steht seine Bestätigung noch aus, sagt die App das – vorher lud sie in
+       beiden Fällen still neu, obwohl der Datenschutzhinweis die Auskunft zusagt. */
+    if (!gone || lost || (lv && lv.state !== 'ok')) { resetWarn(gone, lv, lost); return; }
+    location.reload();
+  }, true);
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Löschen nachprüfen statt annehmen. Vorher meldete die App „auf diesem Handy ist alles
+     gelöscht“, auch wenn der Browser das Entfernen verweigert hatte (Fehler verschluckt). */
+  function wipeLocal() { try { localStorage.removeItem(STORE_KEY); return localStorage.getItem(STORE_KEY) === null; } catch (e) { return false; } }
+  /* Was geklappt hat und was nicht – getrennt für dieses Handy und den Dienst. lost: Dienst nicht erreichbar und Auftrag nicht speicherbar. */
+  function resetWarn(gone, lv, lost) {
+    const st = !lv ? '' : lv.state === 'lost' ? 'later' : lv.state; /* 'lost' ohne lost: der zweite Versuch hat den Auftrag doch gespeichert */
+    const here = gone ? 'Auf diesem Handy ist alles gelöscht.' : 'Auf diesem Handy konnte die App ihre Daten nicht löschen: Der Browser lässt sie gerade nicht an ihren Speicher. Lösch sie in den Einstellungen des Browsers bei den Website-Daten von ' + esc(location.hostname) + '.';
+    const there = lost ? (gone ? ' Beim Dienst besteht eure Verbindung aber noch: ' : ' Beim Dienst besteht eure Verbindung noch: ') + 'Er ist gerade nicht erreichbar, und dieses Handy kann den Löschauftrag nicht speichern. Lass die App offen – kommt das Netz zurück, löscht sie von selbst, sonst tippe auf „Nochmal versuchen“. Oder bitte deinen Schatz, die Verbindung zu trennen. Ohne Trennen bleibt sie beim Dienst, bis sie 180 Tage lang nicht genutzt wurde.'
+      : st === 'ok' ? ' Eure Verbindung ist beim Dienst gelöscht.' : st === 'unknown' ? ' Der Dienst kennt eure Verbindung nicht mehr – zum Beispiel, weil dein Schatz schon getrennt hat. Ein Löschen hat er damit nicht bestätigt.' : st === 'later' ? ' Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter, sobald sie den Dienst erreicht.' : '';
+    let done = false;
+    const tryNow = async (btn) => {
+      if (done) return; if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      const r = window.LZP ? await window.LZP.leaveNow(lv.job) : false;
+      if (r) { done = true; window.removeEventListener('online', onl); closeSheet(); toast(r === 'ok' ? 'Beim Dienst gelöscht ✓' : 'Der Dienst kennt eure Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt.'); setTimeout(() => location.reload(), 1200); return; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Nochmal versuchen'; toast(navigator.onLine === false ? 'Noch kein Internet' : 'Der Dienst antwortet gerade nicht'); }
+    };
+    const onl = () => tryNow(document.querySelector('#sheet [data-retry]'));
+    if (lost) window.addEventListener('online', onl);
+    const head = !gone ? '⚠️ Nicht alles gelöscht' : st === 'unknown' && !lost ? 'Auf diesem Handy gelöscht' : '⚠️ Beim Dienst noch nicht gelöscht';
+    openSheet('<h3>' + head + '</h3><p class="about" style="margin-bottom:14px">' + here + there + '</p>' +
+      '<div class="row wrap"><button class="pill-btn ghost" data-close>' + (lost ? 'Trotzdem schließen' : 'Verstanden') + '</button>' + (lost ? '<button class="pill-btn primary" data-retry>Nochmal versuchen</button>' : '') + '</div>', (sh) => {
+      const rt = sh.querySelector('[data-retry]'); if (rt) rt.onclick = (e) => tryNow(e.currentTarget);
+      sh.querySelector('[data-close]').onclick = () => { done = true; window.removeEventListener('online', onl); location.reload(); };
+    });
+  }
   $('btnOnboardingAgain').onclick = (e) => { e.preventDefault(); startOnboarding(); };
 
   /* ---------- Onboarding ---------- */

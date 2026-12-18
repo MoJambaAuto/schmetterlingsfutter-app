@@ -11,7 +11,10 @@
   let ws = null, want = false, wantGame = false, probing = false, ready = false, partnerOn = false, retry = 0, retryT = 0, pingT = 0, pongT = 0, chain = Promise.resolve();
   const handlers = [], readyCbs = [];
 
-  const usable = () => !!(P() && P().paired && P().paired() && P().joined && P().joined() && P().RELAY && window.WebSocket && navigator.onLine !== false && document.visibilityState !== 'hidden');
+  /* Nachbesserung 4 (eigene Gegenprobe, 18.12.2026): Den Spielraum öffnet die App erst nach dem eigenen „Ja“ auf „Ist das dein Schatz?“.
+     Vorher ging über ihn ein Spielstand (keep) am Sendefilter vorbei (js/partner.js send(): vor dem Ja nur das Hallo). */
+  const confirmed = () => !!(P() && P().P && P().P().partner && !P().P().partner.check);
+  const usable = () => !!(P() && P().paired && P().paired() && P().joined && P().joined() && confirmed() && P().RELAY && window.WebSocket && navigator.onLine !== false && document.visibilityState !== 'hidden');
   const me = () => P().devId();
   function clearTimers() { clearInterval(pingT); clearTimeout(pongT); clearTimeout(retryT); pingT = pongT = retryT = 0; }
   function drop(code) { clearTimers(); const w = ws; ws = null; ready = false; partnerOn = false; if (w) { w.onclose = w.onmessage = w.onerror = null; try { w.close(code || 1000); } catch (e) {} } }
@@ -59,9 +62,9 @@
   }
   async function pack(obj) { return P().enc(Object.assign({ at: Date.now() }, obj)); }
   /* Zwischenbild (Würfel fällt …): nur durchreichen, nichts wird abgelegt */
-  function live(obj) { if (!ready) return false; const w = ws; chain = chain.then(async () => { const body = await pack(obj); if (ws === w && ready) w.send(JSON.stringify({ t: 'live', body })); }).catch(() => {}); return true; }
+  function live(obj) { if (!ready || !confirmed()) return false; const w = ws; chain = chain.then(async () => { const body = await pack(obj); if (ws === w && ready) w.send(JSON.stringify({ t: 'live', body })); }).catch(() => {}); return true; }
   /* Zug/Stand: sofort an den Schatz und als letzter Stand dieses Spiels ablegen */
-  function keep(gid, obj) { if (!ready) return false; const w = ws; chain = chain.then(async () => { const body = await pack(obj); if (ws === w && ready) w.send(JSON.stringify({ t: 'msg', gid, body })); }).catch(() => {}); return true; }
+  function keep(gid, obj) { if (!ready || !confirmed()) return false; const w = ws; chain = chain.then(async () => { const body = await pack(obj); if (ws === w && ready) w.send(JSON.stringify({ t: 'msg', gid, body })); }).catch(() => {}); return true; }
 
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { drop(); } else if (want) { retry = 0; connect(); } });
   /* beim App-Start einmal nachsehen, ob der Raum einen Spielstand hat, den dieses Handy nicht kennt */

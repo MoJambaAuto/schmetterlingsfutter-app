@@ -45,8 +45,9 @@
   function retire(g) {
     markRead(g.id);
     if (g.mine && !g.annc && !g.n) { delete store()[g.id]; return; } // kennt der Schatz noch nicht
+    const tell = on() && ours(g); /* Nachbesserung 5: nur an die Verbindung, zu der das Spiel gehört */
     g.ab = true; g.dup = 1; g.finished = true; g.turn = 'done'; g.winner = null; g.n += 100; g.updated = Date.now();
-    if (on()) sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1, dup: 1, live: true }).catch(() => {});
+    if (tell) sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1, dup: 1, live: true }).catch(() => {});
   }
   function dedupe(kind) {
     const rs = Object.values(store()).filter((x) => x.kind === kind && live2(x)).sort(newer);
@@ -173,6 +174,7 @@
         }
         Object.values(store()).forEach((x) => { if (x.kind === kind && x.mode === 'pass' && x.turn !== 'done') delete store()[x.id]; });
         const g = { id: uid('s'), kind, mode, mine: true, me: 'a', turn: 'a', n: 0, prize: pz || '', created: Date.now(), updated: Date.now(), st: null };
+        if (mode === 'relay') g.pair = curPair(); /* Nachbesserung 5: Kennung der Verbindung */
         INIT[kind](g); store()[g.id] = g; L.save(); L.closeSheet(); C('g2_new:' + kind + ':' + mode + (pz ? ':prize' : ''));
         open(g.id);
         /* Beginnt der Schatz (Wanderzug-Los), muss das Spiel sofort rüber – sonst still ankündigen (3.48.3) */
@@ -202,19 +204,22 @@
   function liveObj(g, op, ev) { const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; if (ev) o.ev = ev; return o; }
   /* Verlorene/neue Handys: letzten Stand aus dem Spielraum zurückholen (nur laufende Spiele mit bekannter Rolle, nie beendete) */
   function recoverGame(obj, own) {
-    if (!KINDS[obj.k] || typeof obj.id !== 'string' || obj.id.length > 40 || !Number.isInteger(obj.n) || !obj.st || typeof obj.st !== 'object') return;
+    if (!msgOk(obj)) return; /* 3.75.0: dieselbe strenge Prüfung wie received() */
     if (obj.by !== 'a' && obj.by !== 'b') return;
     if (obj.ab || obj.dup || obj.turn === 'done' || !['a', 'b'].includes(obj.turn)) return;
     const gs = store(); if (gs[obj.id] || !on() || relayRun(obj.k)) return;
     const me = own ? obj.by : (obj.by === 'a' ? 'b' : 'a');
-    gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', mine: me === 'a', me, turn: obj.turn, n: obj.n, prize: String(obj.prize || '').slice(0, 60), created: Date.now(), updated: Date.now(), st: obj.st, winner: null, annc: 1 };
+    gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', pair: curPair(), mine: me === 'a', me, turn: obj.turn, n: obj.n, prize: String(obj.prize || '').slice(0, 60), created: Date.now(), updated: Date.now(), st: obj.st, winner: null, annc: 1 };
     L.save(); if (G()) G().renderHub(); if (P()) P().renderAll(); L.toast(KINDS[obj.k].icon + ' ' + KINDS[obj.k].title + ': Spielstand wiederhergestellt');
   }
   /* Nicht gesendete Züge (Funkloch) gehen von selbst raus, sobald wieder Verbindung da ist – nicht erst beim erneuten Öffnen */
   let retrying = false;
   async function retryUnsent() {
-    if (retrying || !on() || (P().online && !P().online())) return; retrying = true;
-    try { for (const g of Object.values(store())) { if (g.unsent && g.mode === 'relay' && !g.ab) { g.n--; g.unsent = false; await commit(g, { retry: 1 }); } } } finally { retrying = false; }
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Vor „Ist das dein Schatz? – Ja“ geht kein Zug raus. Nicht im Takt nachfragen,
+       sonst öffnet jeder Versuch die Frage erneut – nach dem Ja holt der nächste Versuch den Zug nach. */
+    if (retrying || !on() || (P().online && !P().online()) || (P().P().partner && P().P().partner.check)) return; retrying = true;
+    /* Nachbesserung 5: nur Spiele der bestehenden Verbindung – ein liegengebliebener Zug einer anderen geht nicht raus, auch kein Schlusszug */
+    try { for (const g of Object.values(store())) { if (g.unsent && g.mode === 'relay' && !g.ab) { if (!ours(g)) { endHere(g); L.save(); continue; } g.n--; g.unsent = false; await commit(g, { retry: 1 }); } } } finally { retrying = false; }
   }
   /* 3.71.3: Bei wackeligem Mobilnetz meldet das Handy weiter „online“ – es kommt kein online-Ereignis, und der Zug blieb liegen, bis man das
      Spiel schloss und neu öffnete (für beide sah das aus wie „hängt“). Jetzt versucht die App es von selbst erneut: nach 3 s, dann langsamer, höchstens alle 30 s. */
@@ -227,9 +232,48 @@
   setTimeout(() => { if (anyUnsent()) unsentLater(); }, 4000);
   window.addEventListener('online', () => setTimeout(retryUnsent, 800));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(retryUnsent, 800); });
+  /* Nachbesserung 4 (eigene Gegenprobe, 18.12.2026): Ein Spiel über zwei Handys gehört zu der Verbindung, in der es begann. Bisher legte die
+     App beim Öffnen des Spielraums jedes laufende Spiel dort ab (onReady unten), auch eines aus einer früheren Verbindung – die App eines
+     neuen Gegenübers stellte es als „Spielstand wiederhergestellt“ her, samt Einsatz, schon vor „Ist das dein Schatz?“. Ein liegengebliebener
+     Zug (unsent) ging nach dem Ja von selbst an die neue Verbindung. Jetzt enden laufende Spiele über zwei Handys auf diesem Handy, sobald
+     die Verbindung endet oder eine neue beginnt (Aufruf aus partner.js forgetPairBound) – ohne etwas zu senden; der Verlauf bleibt. */
+  const endHere = (g) => { if (live2(g)) { g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; g.updated = Date.now(); } g.unsent = false; delete g.kfPending; };
+  function pairEnded() {
+    const ended = Object.values(store()).filter((g) => g && g.mode === 'relay' && (live2(g) || g.unsent));
+    if (!ended.length) return 0;
+    ended.forEach(endHere); L.save(); if (curId) render(); refreshOutside();
+    return ended.length;
+  }
+  /* Nachbesserung 5 (Zweitprüfung Runde 5, 18.12.2026): Jedes Spiel über zwei Handys trägt die Kennung seiner Verbindung (g.pair), gesetzt
+     beim Anlegen, Empfangen und Wiederherstellen. Gesendet wird – Zug, Nachsenden, Spielraum, Beenden, Live – nur, wenn sie zur bestehenden
+     Verbindung passt (ours). Vorher endeten beim Start nur Spiele, die mehr als 10 Minuten vor der Verbindung begannen: Ein Spiel aus diesen
+     10 Minuten und ein beendetes Spiel mit wartendem Schlusszug gingen samt Einsatz an die neue Verbindung.
+     Nachbesserung 6 (Zweitprüfung Runde 6): Ältere Versionen kannten keine Kennung, und Uhrzeiten sind kein Nachweis – ging die Geräteuhr
+     beim alten Spiel vor und wurde später korrigiert, sah ein Spiel der früheren Verbindung jünger aus als die bestehende. Darum endet jedes
+     Spiel ohne Kennung mit offenem Stand oder wartendem Zug hier, ohne dass etwas gesendet wird – einmalig nach dem Update; der Verlauf bleibt,
+     „Neu starten“ legt ein Spiel mit Kennung an. */
+  function curPair() { const p = P() && P().P().partner; return (p && p.pair) || ''; }
+  function adopt(g) {
+    if (!g || g.mode !== 'relay' || g.pair || !(live2(g) || g.unsent || g.kfPending)) return false;
+    const p = P() && P().P().partner; if (!p || !p.pair) return false;
+    endHere(g);
+    return true;
+  }
+  function ours(g) { if (adopt(g)) L.save(); const c = curPair(); return !!c && !!g && g.pair === c; }
+  (function adoptAll() {
+    const c = curPair(); if (!c) return;
+    let ch = 0;
+    Object.values(store()).forEach((g) => {
+      if (!g || g.mode !== 'relay') return;
+      if (adopt(g)) ch++;
+      else if (g.pair && g.pair !== c && (live2(g) || g.unsent || g.kfPending)) { endHere(g); ch++; }
+    });
+    if (ch) L.save();
+  })();
 
   /* ---------- Zug abschließen ---------- */
   async function commit(g, opts) {
+    if (g.mode === 'relay' && !ours(g)) { endHere(g); L.save(); render(); refreshOutside(); return; } /* Nachbesserung 5: nichts senden */
     g.n++; g.updated = Date.now(); L.save(); livePending = null; /* echter Zug ersetzt wartende Live-Stände */
     if (g.mode === 'relay') {
       /* 3.48.3: eigenes Spiel geht als 'new', bis eine Sendung angekommen ist – sonst legt die App des Schatzes es nie an */
@@ -243,7 +287,7 @@
   /* 3.48.3: Neues Spiel über zwei Handys sofort ankündigen (still, ohne Anstupsen) – der Schatz sieht es gleich und startet kein zweites */
   const annP = {};
   async function announce(g) {
-    if (g.mode !== 'relay' || !on() || g.n) return;
+    if (g.mode !== 'relay' || !on() || g.n || !ours(g)) return;
     g.n = 1; g.updated = Date.now(); annP[g.id] = 1; L.save();
     try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'new', live: true }); g.annc = 1; }
     catch (e) { g.unsent = true; unsentLater(); }
@@ -995,7 +1039,7 @@
     }
     if (res.again) { /* Blüte: gleicher Spieler würfelt noch einmal – Stand still im Spielraum ablegen, ohne den Schatz anzustupsen */
       g.updated = Date.now(); L.save();
-      if (g.mode === 'relay' && E() && E().ready()) E().keep(g.id, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'move', by: g.me });
+      if (g.mode === 'relay' && ours(g) && E() && E().ready()) E().keep(g.id, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: null, op: 'move', by: g.me });
       if (curId === g.id) render(); return;
     }
     commit(g, { toast: '👑 ' + you() + ' ist dran' });
@@ -1132,14 +1176,16 @@
      Solange der Schatz zuschaut, geht jeder Wurf und jeder Einzelzug als stille Nachricht (op 'live') hinterher.
      Bei offenem Spiel holt die App alle 2,5 s ab. Live-Nachrichten tragen die alte Zugnummer n – ältere Versionen verwerfen sie still. */
   const liveSeen = {}; let liveChain = Promise.resolve(), pollT = null, watchT = null, liveQ = [], liveBusy = false;
-  function sendQuiet(g, op, ev) { if (g.mode !== 'relay' || !on()) return; const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; /* 3.47.1: Kopie – sonst tragen alle wartenden Nachrichten schon den Endstand */ if (ev) o.ev = ev;
-    if (op !== 'live') { liveChain = liveChain.then(() => P().send(o)).catch(() => {}); return; }
-    livePending = o; livePump(); }
+  function sendQuiet(g, op, ev) { if (g.mode !== 'relay' || !on() || !ours(g)) return; const pr = g.pair; const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; /* 3.47.1: Kopie – sonst tragen alle wartenden Nachrichten schon den Endstand */ if (ev) o.ev = ev;
+    /* Nachbesserung 6: Eine wartende Sendung bleibt an die Verbindung gebunden, für die sie entstand – wechselt die Verbindung, bevor sie
+       an der Reihe ist, fällt sie weg (geprüft unmittelbar vor dem Senden) */
+    if (op !== 'live') { liveChain = liveChain.then(() => { if (curPair() === pr) return P().send(o); }).catch(() => {}); return; }
+    livePending = { o, pr }; livePump(); }
   /* 3.47.1: Live-Stände nie stapeln – höchstens einer unterwegs, einer wartet (der neueste); bei langsamem Netz entfallen Zwischenstände statt nachzuhängen */
   let livePending = null, liveSending = false;
-  async function livePump() { if (liveSending || !livePending) return; liveSending = true; const o = livePending; livePending = null; try { await P().send(o); } catch (e) {} liveSending = false; livePump(); }
+  async function livePump() { if (liveSending || !livePending) return; liveSending = true; const x = livePending; livePending = null; if (curPair() === x.pr) { try { await P().send(x.o); } catch (e) {} } liveSending = false; livePump(); }
   function liveSend(g, ev) {
-    if (!g || g.mode !== 'relay' || g.turn === 'done') return;
+    if (!g || g.mode !== 'relay' || g.turn === 'done' || !ours(g)) return;
     if (E() && E().partnerOnline()) { E().live(liveObj(g, 'live', ev)); return; } /* 3.66.0: Schnellspur – kommt sofort an, ohne „Zuschauen“-Meldung */
     if (g.watchUntil > Date.now()) sendQuiet(g, 'live', ev);
   }
@@ -1153,7 +1199,7 @@
   function liveStop(g) { if (E() && g !== null) E().stop(); if (pollT) clearInterval(pollT); if (watchT) clearInterval(watchT); pollT = watchT = null; if (g && g.mode === 'relay' && g.turn !== 'done') sendQuiet(g, 'unwatch'); }
   document.addEventListener('visibilitychange', () => { const g = store()[curId]; if (!g || g.mode !== 'relay' || g.turn === 'done') return; sendQuiet(g, document.visibilityState === 'visible' ? 'watch' : 'unwatch'); if (document.visibilityState === 'visible') P().pull(true, true); });
   async function liveGot(obj) {
-    const g = store()[obj.id]; if (!g || g.mode !== 'relay') return false;
+    const g = store()[obj.id]; if (!g || g.mode !== 'relay' || g.kind !== obj.k) return false;
     if (obj.op === 'watch') { g.watchUntil = Date.now() + 95000; if (curId === g.id && myTurn(g)) liveSend(g, 'sync'); return false; }
     if (obj.op === 'unwatch') { g.watchUntil = 0; return false; }
     /* op 'live': nur Vorschau des laufenden Zugs, nur bei offenem Spiel, nie während man selbst dran ist */
@@ -1200,12 +1246,14 @@
   }
   /* Beenden: an einem Handy einfach weg; über zwei Handys bekommt der Schatz ein „beendet“ (Zugnummer weit vorn, damit es sicher ankommt) */
   async function abort(g, then) {
-    const sendIt = g.mode === 'relay' && g.n > 0 && g.turn !== 'done';
+    const sendIt = g.mode === 'relay' && g.n > 0 && g.turn !== 'done', tell = sendIt && ours(g); /* Nachbesserung 5 */
     C('g2_abort:' + g.kind + ':' + g.mode);
     if (sendIt) {
       g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; g.n += 100; g.updated = Date.now(); L.save();
-      try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1 }); }
-      catch (e) { L.toast('Konnte ' + you() + ' nicht Bescheid geben – bei dir ist das Spiel beendet'); }
+      if (tell) {
+        try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: 'done', prize: g.prize, winner: null, op: 'move', ab: 1 }); }
+        catch (e) { L.toast('Konnte ' + you() + ' nicht Bescheid geben – bei dir ist das Spiel beendet'); }
+      }
     } else delete store()[g.id];
     (S().inbox || []).forEach((m) => { if (m.t === 'spiel' && m.gid === g.id) m.read = true; });
     L.save(); close();
@@ -1217,6 +1265,7 @@
     /* 3.48.3: hat der Schatz schon neu gestartet, spielt ihr das – kein zweites */
     const r = mode === 'relay' ? relayRun(g.kind) : null; if (r && r.id !== g.id) { open(r.id); L.toast(KINDS[g.kind].icon + ' ' + you() + ' hat schon ein neues Spiel gestartet'); return; }
     const n = { id: uid('s'), kind: g.kind, mode, mine: true, me: 'a', turn: 'a', n: 0, prize: g.prize || '', created: Date.now(), updated: Date.now(), st: null };
+    if (mode === 'relay') n.pair = curPair(); /* Nachbesserung 5 */
     INIT[g.kind](n); store()[n.id] = n; L.save(); C('g2_new:' + g.kind + ':' + mode + ':restart');
     if (g.turn === 'done' && g.mode === 'pass') delete store()[g.id];
     open(n.id);
@@ -1231,12 +1280,31 @@
   }
 
   /* ---------- Nachrichten vom Schatz ---------- */
+  /* 3.75.0 (Fachprüfung 17.12.2026, B5): Spielstände des Schatzes werden angezeigt, teils direkt als HTML. Echte Spielstände
+     bestehen nur aus Zahlen, Ja/Nein, Listen, Objekten und kurzen Wörtern (Raupe: nur Buchstaben). Eine Nachricht mit Zeichen,
+     aus denen sich HTML bauen ließe, mit fremder Spielart oder ungewöhnlicher Kennung wird verworfen statt angezeigt. */
+  const BAD_KEY = /^(__proto__|constructor|prototype)$/, BAD_STR = /[<>"'`&\\]/, GID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+  function stOk(v, depth, cnt) {
+    if (v === null || typeof v === 'boolean') return true;
+    if (typeof v === 'number') return Number.isFinite(v);
+    if (typeof v === 'string') return v.length <= 64 && !BAD_STR.test(v);
+    if (typeof v !== 'object' || depth > 8 || ++cnt.n > 4000) return false;
+    if (Array.isArray(v)) return v.length <= 400 && v.every((x) => stOk(x, depth + 1, cnt));
+    if (Object.getPrototypeOf(v) !== Object.prototype) return false;
+    return Object.keys(v).every((k) => k.length <= 32 && !BAD_KEY.test(k) && !BAD_STR.test(k) && stOk(v[k], depth + 1, cnt));
+  }
+  function msgOk(obj) {
+    return !!obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(KINDS, obj.k) && typeof obj.id === 'string' && GID_RE.test(obj.id) &&
+      Number.isInteger(obj.n) && obj.n >= 0 && obj.n < 1e7 && !!obj.st && typeof obj.st === 'object' && !Array.isArray(obj.st) && stOk(obj.st, 0, { n: 0 });
+  }
   function received(obj, created) {
-    if (!KINDS[obj.k] || typeof obj.id !== 'string' || obj.id.length > 40 || !Number.isInteger(obj.n) || !obj.st || typeof obj.st !== 'object') return false;
+    if (!msgOk(obj)) return false;
+    const g0 = store()[obj.id]; if (g0 && g0.mode === 'relay' && !ours(g0)) return false; /* Nachbesserung 5: Spiel einer anderen Verbindung */
     if (obj.op === 'watch' || obj.op === 'unwatch' || obj.op === 'live') return liveGot(obj);
     if (store()[obj.id]) liveSeen[obj.id] = 0;
     liveQ = liveQ.filter((x) => x.id !== obj.id);
     const gs = store(); let g = gs[obj.id];
+    if (g && g.kind !== obj.k) return false; /* 3.75.0: fremde Spielart unter bekannter Kennung */
     /* 3.48.3: Der Schatz hat ein doppeltes Spiel aufgeräumt – hier ebenfalls still beenden (fertige Spiele behalten ihr Ergebnis) */
     if (obj.dup) {
       if (g && live2(g)) {
@@ -1255,9 +1323,9 @@
     if (g && obj.n === g.n && g.kind === 'koenig' && live2(g) && !myTurn(g) && !g.kfPending && !obj.ab && obj.turn === g.turn && obj.st && Number.isInteger(obj.st.seq) && obj.st.seq > ((g.st && g.st.seq) || 0)) {
       g.st = obj.st; g.updated = Date.now(); L.save(); if (curId === g.id) render(); return false;
     }
-    if (!g) { if (obj.op !== 'new') return false; g = gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', mine: false, me: 'b', turn: 'a', n: 0, prize: String(obj.prize || '').slice(0, 60), created: created || Date.now(), updated: Date.now(), st: null }; }
+    if (!g) { if (obj.op !== 'new') return false; g = gs[obj.id] = { id: obj.id, kind: obj.k, mode: 'relay', pair: curPair(), mine: false, me: 'b', turn: 'a', n: 0, prize: String(obj.prize || '').slice(0, 60), created: created || Date.now(), updated: Date.now(), st: null }; }
     if (obj.n <= g.n) return false; // schon bekannt
-    g.st = obj.st; g.n = obj.n; g.turn = ['a', 'b', 'done'].includes(obj.turn) ? obj.turn : g.turn; g.winner = obj.winner || null; g.updated = Date.now();
+    g.st = obj.st; g.n = obj.n; g.turn = ['a', 'b', 'done'].includes(obj.turn) ? obj.turn : g.turn; g.winner = ['a', 'b', 'draw'].includes(obj.winner) ? obj.winner : null; /* 3.75.0: nur bekannte Werte */ g.updated = Date.now();
     if (obj.ab) { g.ab = true; g.finished = true; g.turn = 'done'; g.winner = null; }
     g.unsent = false; /* 3.71.3: der Schatz ist schon weiter – ein liegengebliebener eigener Zug ist angekommen (Echtzeit) */
     /* 3.48.3: Gleichzeitig gestartet? Auf beiden Handys gewinnt das neuere Spiel. Ist das eingehende das ältere, endet es hier still. */
@@ -1325,7 +1393,7 @@
     });
     /* Der Raum kennt von einem Spiel nichts oder nur einen älteren Stand (Zug fiel in ein Funkloch): eigenen Stand nachlegen – nie einen älteren darüber */
     E().onReady(() => {
-      Object.values(store()).forEach((g) => { if (g.mode === 'relay' && live2(g) && g.n > 0 && !g.unsent && (snapN[g.id] || 0) < g.n) E().keep(g.id, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: g.winner || null, op: 'move', by: g.me }); });
+      Object.values(store()).forEach((g) => { if (g.mode === 'relay' && ours(g) && live2(g) && g.n > 0 && !g.unsent && (snapN[g.id] || 0) < g.n) E().keep(g.id, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: clone(g.st), turn: g.turn, prize: g.prize, winner: g.winner || null, op: 'move', by: g.me }); });
       Object.keys(snapN).forEach((k) => delete snapN[k]); retryUnsent();
     });
   }
@@ -1343,7 +1411,7 @@
   })();
   const style = document.createElement('style'); style.textContent = CSS(); document.head.appendChild(style);
   hook();
-  window.LZG2 = { g2kGot, askKinds, helpShow, die3d, bfly, PC, newGame, open, games: store, received, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
+  window.LZG2 = { g2kGot, askKinds, helpShow, die3d, bfly, PC, newGame, open, games: store, received, pairEnded, legal, movesFor, apply, bgStart, catScore, KINDS, PRIZES,
     kf: { start: kfStart, roll: kfRoll, moves: kfMoves, apply: kfApply, sum: kfSum, home: kfHome } /* 3.69.0: Testhilfe Königsflug */ };
 
   function CSS() { return `

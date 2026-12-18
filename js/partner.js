@@ -83,37 +83,155 @@
   const online = () => navigator.onLine !== false;
 
   /* ---------- Koppeln ---------- */
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Lesebestätigungen und Reaktionen gehören zu der Verbindung, in der die Nachricht
+     ankam. Endet sie oder beginnt eine neue, vergisst die App die noch offenen. Der Verlauf bleibt, aber nichts davon geht an eine spätere
+     Verbindung. (sat = Sendezeit beim Gegenüber; nur daran hängen „gesehen“ und Reaktionen.)
+     Nachbesserung 4 (eigene Gegenprobe, 18.12.2026): Dasselbe gilt für laufende Spiele über zwei Handys – sie enden hier, ohne dass etwas
+     gesendet wird (js/spiele2.js pairEnded). Vorher legte die App sie im Spielraum einer neuen Verbindung ab. */
+  function forgetPairBound() { (P().inbox || []).forEach((m) => { delete m.sat; }); if (window.LZG2 && window.LZG2.pairEnded) { try { window.LZG2.pairEnded(); } catch (e) {} } }
   async function createPair() {
     const secret = randomCode(SECRET_LEN);
-    const r = await post('/pair/new', { dev: devId(), jt: await joinProof(secret) }, true);
-    P().partner = { pair: r.pair, token: r.token, secret, role: 'a', joined: false, name: '', since: new Date().toISOString() };
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): ck: 1 = diese App fragt vor dem Teilen. Der Dienst nimmt neue Kopplungen nur noch
+       zu solchen Einladungen an – Einladungen aus älteren Apps schickten Daten, sobald jemand beitrat. */
+    const r = await post('/pair/new', { dev: devId(), jt: await joinProof(secret), ck: 1 }, true);
+    /* 3.75.0 (B9, Zweitprüfung 17.12.2026): Auch wer den Code verschickt, teilt erst nach „Ist das dein Schatz?“ – der Code könnte
+       bei jemand anderem gelandet sein. Bestehende Paare haben kein check und bleiben, wie sie sind. */
+    forgetPairBound();
+    P().partner = { pair: r.pair, token: r.token, secret, role: 'a', joined: false, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null; return P().partner;
   }
   async function joinPair(code) {
     const c = parseCode(code); if (!c) throw new Error(CODE_HINT);
-    const r = await post('/pair/join', { pair: c.pair, dev: devId(), jt: await joinProof(c.secret) }, true);
-    P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString() };
+    const r = await post('/pair/join', { pair: c.pair, dev: devId(), jt: await joinProof(c.secret), ck: 1 }, true); /* ck: diese App fragt erst (Dienst lässt ältere nicht mehr beitreten) */
+    /* 3.75.0 (B9, Fachprüfung 17.12.2026): Ein Code kann von jedem stammen. Beim Beitritt geht nur dein Name raus; Jahrestage, Geburtstag,
+       Vorlieben und Familiendaten erst, wenn du den Namen deines Gegenübers bestätigt hast (check, siehe offerCheck). */
+    forgetPairBound();
+    P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null;
-    await send(Object.assign({ t: 'hello', name: S().sender, pron: S().pron || '' }, window.LZD ? { dates: window.LZD.payload() } : {}));
+    await send({ t: 'hello', name: S().sender });
     return P().partner;
   }
+  /* 3.75.0 (MV-04, Fachprüfung 16./17.12.2026): Trennen ohne Netz. Bisher löschte die App den Zugang auch dann, wenn der Dienst
+     nicht erreichbar war – das Paar blieb dort bis zu 180 Tage stehen, der Schatz sah weiter „verbunden“. Jetzt merkt sich das Gerät
+     den Löschauftrag (nur Paar-ID, Gerät und Zugriffs-Schlüssel, nie das Geheimnis des Paares) und holt ihn nach, sobald es wieder online ist.
+     Der Auftrag liegt außerhalb von luzifer.v2, damit er auch „Alles löschen“ übersteht. */
+  const LEAVE_KEY = 'sf.leave', LEAVE_KEEP = 190 * 864e5;
+  function leaveQueue() { try { const q = JSON.parse(localStorage.getItem(LEAVE_KEY) || '[]'); return Array.isArray(q) ? q.filter((x) => x && typeof x.pair === 'string' && typeof x.token === 'string' && Date.now() - (x.at || 0) < LEAVE_KEEP).slice(-10) : []; } catch (e) { return []; } }
+  function leaveStore(q) { try { if (q.length) localStorage.setItem(LEAVE_KEY, JSON.stringify(q)); else localStorage.removeItem(LEAVE_KEY); return true; } catch (e) { return false; } /* Speicher voll oder privater Modus */ }
+  /* Löschauftrag beim Dienst. Ergebnis 'ok' = der Dienst hat gelöscht (200). false = später nochmal (kein Netz, Störung, Bremse,
+     ungeklärte Ablehnung – Nachbesserung 2: nichts davon gilt als gelöscht).
+     Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Der Dienst verrät nicht mehr, ob es ein Paar gibt – unbekanntes Paar und falscher
+     Zugang sind beide 401. Dann 'unknown': Mit diesem Zugang ist beim Dienst nichts mehr zu tun, ein Löschen ist damit aber nicht bestätigt.
+     So sagt es die App auch (nie „gelöscht“). */
+  async function leaveSend(x) {
+    if (!online() || !RELAY) return false;
+    try { await post('/pair/leave', { pair: x.pair, dev: x.dev, token: x.token }, true); return 'ok'; }
+    catch (e) { return e && e.status === 401 ? 'unknown' : false; }
+  }
+  /* Gemerkt ist ein Auftrag erst, wenn er nachweislich im Speicher steht (Zweitprüfung 17.12.2026: Speicherfehler wurde verschluckt) */
+  function leaveRemember(job) { leaveStore(leaveQueue().filter((y) => y.pair !== job.pair).concat(job)); return leaveQueue().some((y) => y.pair === job.pair && y.token === job.token); }
+  const leavePending = () => leaveQueue().length > 0;
+  let leaving = false;
+  async function flushLeave() {
+    if (leaving || !online() || !RELAY) return leaveQueue().length === 0;
+    leaving = true;
+    try {
+      const had = leaveQueue().length; let res = '';
+      for (const x of leaveQueue()) { const r = await leaveSend(x); if (r) { leaveStore(leaveQueue().filter((y) => y.pair !== x.pair)); res = res === 'unknown' ? res : r; } }
+      if (had && !leaveQueue().length) {
+        renderAll(); /* Hinweis „wird nachgeholt“ ausblenden */
+        L.toast(res === 'ok' ? 'Trennen beim Dienst bestätigt ✓' : 'Der Dienst kennt die Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt.'); /* Nachbesserung 3: sagen, was der Dienst geantwortet hat; Nachbesserung 4: neutral, 401 bestätigt kein Löschen */
+      }
+    } finally { leaving = false; }
+    return leaveQueue().length === 0;
+  }
+  /* Ergebnis: state 'ok' = beim Dienst gelöscht, 'unknown' = Dienst kennt die Verbindung nicht mehr (Nachbesserung 3), 'later' = hier getrennt,
+     Auftrag gemerkt, 'lost' = weder gelöscht noch gemerkt. 'lost' trennt nicht (außer still beim „Alles löschen“, das den Auftrag danach mit
+     freiem Speicher erneut ablegt). */
   async function leavePair(silent) {
-    if (paired() && online()) { try { await post('/pair/leave', {}); } catch (e) { /* schon weg */ } }
+    let state = 'ok', job = null;
+    if (paired()) {
+      const p = P().partner; job = { pair: p.pair, dev: devId(), token: p.token, at: Date.now() };
+      const sent = await leaveSend(job);
+      if (sent === 'unknown') state = 'unknown';
+      else if (!sent) state = leaveRemember(job) ? 'later' : 'lost';
+      if (state === 'lost' && !silent) { L.toast('Trennen hat nicht geklappt: kein Netz und kein Platz im Speicher. Bitte mit Internet noch einmal versuchen.'); return { state, job }; }
+    }
     pushLocalOff();
-    P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); L.save(); keys = null;
+    P().partner = null; P().matches = {}; P().inbox = P().inbox.filter((m) => m.t !== 'match'); forgetPairBound(); L.save(); keys = null; /* Nachbesserung 3: offene Quittungen verwerfen */
     if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e) {} } /* 3.56.0: Raupenzeit – Geteiltes vom früheren Schatz sofort abräumen */
-    if (!silent) { L.toast('Verbindung getrennt'); renderAll(); }
+    if (!silent) { L.toast(state === 'ok' ? 'Verbindung getrennt' : state === 'unknown' ? 'Hier getrennt. Der Dienst kennt diese Verbindung nicht mehr – ein Löschen hat er damit nicht bestätigt.' : 'Hier getrennt. Beim Dienst ist das Löschen noch nicht bestätigt – die App versucht es weiter' + (online() ? '.' : ', sobald du wieder online bist.')); renderAll(); }
+    return { state, job };
+  }
+  /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Der offene Code stammt aus einer älteren Version dieser App. Der Dienst nimmt ihn
+     nicht mehr an (ältere Apps teilten sofort beim Beitritt). Neuen Code holen und den alten beim Dienst löschen. */
+  let renewing = false;
+  async function renewCode() {
+    const old = P().partner; if (renewing || !old || old.role !== 'a' || old.joined) return;
+    renewing = true;
+    try {
+      const job = { pair: old.pair, dev: devId(), token: old.token, at: Date.now() };
+      await createPair();
+      if (!(await leaveSend(job))) leaveRemember(job); /* sonst räumt der Dienst den alten Code nach 48 h selbst weg */
+      renderAll();
+      if (document.querySelector('#sheet [data-qr]')) { L.closeSheet(); pairSheet(); }
+      L.toast('Neuer Verbindungscode: Der alte stammte aus einer älteren App-Version. Schick deinem Schatz bitte den neuen.');
+    } catch (e) { /* beim nächsten Abholen nochmal */ } finally { renewing = false; }
+  }
+  /* 3.75.0 (B9): Nach dem ersten Hallo des Gegenübers fragen, ob es wirklich der Schatz ist. Ja: Vorgemerktes übernehmen und die eigenen
+     Angaben schicken (wie bisher beim ersten Hallo). Nein: trennen. Ohne Antwort fragt die App beim nächsten Start erneut. */
+  function offerCheck() {
+    const p = P().partner; if (!p || !p.check || !p.name || !S().onboarded || document.querySelector('#modal.open #sheet [data-chk]')) return;
+    const tt = document.getElementById('toast'); if (tt) tt.classList.remove('show'); /* Hinweis „Fast verbunden“ nicht über der Frage stehen lassen */
+    /* Zweitprüfung 17.12.2026: Der Name allein beweist nichts – die Frage nennt, worauf es ankommt (woher der Code kam) */
+    const from = p.role === 'a' ? 'Tippe nur auf „Ja“, wenn dein Schatz den Code gerade geöffnet hat – im Zweifel kurz nachfragen.' : 'Tippe nur auf „Ja“, wenn der Code von deinem Schatz kommt – im Zweifel kurz nachfragen.';
+    L.openSheet('<h3 data-chk>💞 Ist das dein Schatz?</h3><p class="about" style="margin-bottom:16px">Verbunden mit <b>' + L.esc(p.name) + '</b>. ' + from + ' Erst dann teilt die App deine Jahrestage, deinen Geburtstag und deine Vorlieben.</p>' +
+      '<div class="row"><button class="pill-btn ghost" data-no>Nein, trennen</button><button class="pill-btn primary" data-yes>Ja, stimmt</button></div>', (sh) => {
+      sh.querySelector('[data-yes]').onclick = () => { L.closeSheet(); confirmPartner(true); };
+      sh.querySelector('[data-no]').onclick = () => { L.closeSheet(); confirmPartner(false); };
+    });
+  }
+  async function confirmPartner(ok) {
+    const p = P().partner; if (!p || !p.check) return;
+    if (!ok) { await leavePair(); return; }
+    const held = p.held; delete p.check; delete p.held; p.name = ''; L.save();
+    if (held) { try { await handleIncoming(Object.assign(held, { t: 'hello' }), Date.now()); } catch (e) {} } /* wie ein erstes Hallo: übernehmen, eigene Angaben schicken */
+    L.save(); renderAll(); if (window.LZC) window.LZC.celebrate(P().partner && P().partner.name);
+    if (window.LZX && window.LZX.syncSoon) window.LZX.syncSoon(); /* Futterstand ging vorher nicht raus */
+    if (heldBack) { heldBack = false; setTimeout(() => L.toast('Was du vor dem Bestätigen senden wolltest, ist noch nicht raus – bitte jetzt nochmal senden.'), 1500); }
   }
   function pairLink() { const p = P().partner; return (location.hostname === 'mojambaauto.github.io' ? 'https://app.schmetterlingsfutter.de/' : location.origin + location.pathname) + '?pair=' + fmtCode(p.pair, p.secret); }
 
   /* ---------- Nachrichten ---------- */
   const QUIET = { hello: 1, seen: 1, matchdone: 1 }; // kein Anstupsen: Begrüßung, Lesebestätigung, Abgleich
+  const HELD = ['dates', 'fam', 'pfad', 'reise', 'food']; /* 3.75.0 (B9): Angaben, die erst nach deinem Ja zum Gegenüber rausgehen */
+  /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Vor deinem Ja verlässt ein Hallo nur mit diesen Feldern das Handy – Vorname,
+     Antwort-Kennzeichen, Spielarten (Frage und Liste). Alles andere fällt weg, auch was später einmal dazukommt. */
+  const HELLO_OK = ['t', 'name', 'reply', 'g2ask', 'g2k'];
+  /* Nachbesserung 2: Botschaft, Foto, Gutschein, Geschenk oder Jingle vor dem Ja blieben hier – nach dem Ja daran erinnern (Spielzüge holt
+     die App selbst nach) */
+  const USER_SENT = { msg: 1, pic: 1, coupon: 1, gift: 1, jingle: 1 }; let heldBack = false;
   async function send(obj) {
     if (!paired()) throw new Error('Nicht verbunden');
+    const unsure = !!P().partner.check;
+    /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Bis zu deinem „Ja, stimmt“ geht außer dem Hallo (Vorname, Spielarten) nichts raus –
+       auch keine Botschaft, kein Foto, kein Gutschein, kein Spielzug. Stattdessen kommt die Frage „Ist das dein Schatz?“. */
+    if (unsure && obj.t !== 'hello') {
+      if (USER_SENT[obj.t]) heldBack = true;
+      if (P().partner.name) setTimeout(offerCheck, 0);
+      else setTimeout(() => L.toast('Erst bestätigen: Sobald sich dein Schatz meldet, fragt die App „Ist das dein Schatz?“. Danach kannst du senden.'), 60);
+      const e = new Error('Erst bestätigen'); e.code = 'check'; throw e;
+    }
+    if (unsure && obj.t === 'hello') {
+      /* Absender versucht es später von selbst nochmal. Nachbesserung 3: Lesebestätigungen und Reaktionen ebenso – sie bleiben offen und
+         gelten nicht als zugestellt (flushSeen wartet ohnehin bis zum Ja). */
+      if (HELD.some((k) => obj[k] != null) || obj.seen != null || obj.react != null) { const e = new Error('Erst bestätigen'); e.code = 'check'; throw e; }
+    }
     if (window.LZR) obj = window.LZR.attach(obj);
-    if (obj.t === 'hello' && window.LZW) obj = Object.assign({ likes: window.LZW.payload() }, obj);
+    if (obj.t === 'hello' && window.LZW && !unsure) obj = Object.assign({ likes: window.LZW.payload() }, obj);
     if (window.LZG2 && (obj.t === 'hello' || obj.t === 'msg')) obj = Object.assign({ g2k: Object.keys(window.LZG2.KINDS) }, obj); /* 3.71.1: auch Botschaften tragen die Spielarten mit */
     if (false) obj = obj; /* 3.69.0: Spielarten dieser Version – neue Spiele über zwei Handys erst, wenn beide sie kennen */
+    if (unsure) { const only = {}; HELLO_OK.forEach((k) => { if (obj[k] !== undefined) only[k] = obj[k]; }); obj = only; } /* Nachbesserung 3: Positivliste zuletzt */
     const at = Date.now();
     const body = await encrypt(Object.assign({ at }, obj));
     const quiet = QUIET[obj.t] || obj.live === true; /* 3.47.0: Live-Züge im offenen Spiel */
@@ -131,7 +249,8 @@
       const r = await post('/msg/pull', {});
       lastPull = Date.now();
       const p = P().partner;
-      if (r.joined && !p.joined) { p.joined = true; L.save(); if (window.LZC) setTimeout(() => { if (document.querySelector('#sheet [data-qr]')) L.closeSheet(); window.LZC.celebrate(); }, 700); }
+      if (r.old === true && p.role === 'a' && !p.joined) { setTimeout(renewCode, 0); return; } /* Nachbesserung 2: Code aus älterer Version */
+      if (r.joined && !p.joined) { p.joined = true; L.save(); if (window.LZC) setTimeout(() => { if (document.querySelector('#sheet [data-qr]')) L.closeSheet(); if (!(P().partner && P().partner.check)) window.LZC.celebrate(); }, 700); } /* 3.75.0: mit offener Bestätigung gefeiert wird erst nach „Ja“ */
       const ids = []; let news = 0;
       for (const m of r.messages || []) {
         ids.push(m.id);
@@ -147,13 +266,25 @@
       if (news) { L.save(); renderAll(); }
       else if (r.joined !== undefined && !light) renderAll();
     } catch (e) {
-      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
+      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetPairBound(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
     } finally { pulling = false; }
   }
   async function handleIncoming(obj, created) {
     const s = P(); const p = s.partner; const name = (obj.name || '').toString().slice(0, 18);
     if (p && Array.isArray(obj.g2k) && obj.t !== 'hello') { p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20)); if (window.LZG2 && window.LZG2.g2kGot) window.LZG2.g2kGot(); } /* 3.71.1 */
     if (obj.t === 'hello') {
+      /* 3.75.0 (B9): Noch nicht bestätigt – Angaben des Gegenübers nur vormerken (Name, Daten, Vorlieben …), nichts übernehmen, nichts zurückschicken */
+      if (p.check) {
+        const fresh = !p.held; /* erstes Hallo des Gegenübers */
+        const keep = Object.assign({}, obj); delete keep.seen; delete keep.react;
+        p.held = Object.assign({}, p.held || {}, keep); if (name) p.name = name;
+        if (Array.isArray(obj.g2k)) { p.g2k = obj.g2k.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 20)); if (window.LZG2 && window.LZG2.g2kGot) window.LZG2.g2kGot(); }
+        if (Array.isArray(obj.seen)) gotSeen(obj.seen, created);
+        if (Array.isArray(obj.react)) gotReact(obj.react);
+        /* 3.75.0: Zurück gehen nur Name und Spielarten (send() lässt nichts anderes durch) – so können beide gleichzeitig bestätigen */
+        if (!obj.reply && (fresh || obj.g2ask)) send({ t: 'hello', name: S().sender, reply: true }).catch(() => {});
+        L.save(); setTimeout(offerCheck, 300); return true;
+      }
       const first = !p.name;
       if (name) p.name = name;
       if (typeof obj.pron === 'string') p.pron = obj.pron.slice(0, 20);
@@ -263,7 +394,9 @@
   function flushSeen() {
     clearTimeout(seenTimer);
     seenTimer = setTimeout(async () => {
-      if (!paired() || !joined() || !online()) return;
+      /* Nachbesserung 3 (Zweitprüfung Runde 3, 17.12.2026): Vor deinem „Ja, stimmt“ gehen weder Lesebestätigungen noch Reaktionen raus.
+         Sie bleiben offen und folgen nach dem Ja (renderAll ruft flushSeen); bei „Nein“ verwirft leavePair sie (forgetPairBound). */
+      if (!paired() || !joined() || !online() || P().partner.check) return;
       const s = P(); const todo = s.inbox.filter((m) => m.read && m.sat && !m.acked);
       const rx = s.inbox.filter((m) => m.sat && m.reactAcked === false); if (!todo.length && !rx.length) return;
       const hello = { t: 'hello', name: S().sender, pron: S().pron || '', seen: todo.map((m) => m.sat).slice(-20) };
@@ -436,7 +569,7 @@
   function playDeck(deckId, forcePass) {
     const deck = deckById(deckId); if (!deck) return;
     if (deck.adult && !S().intim) { L.toast('Erst den Bereich „Zweisamkeit“ in den Einstellungen ⚙️ einschalten (18+)'); return; }
-    const canRelay = !!(paired() && joined() && RELAY) && !deck.local; /* 3.54.0: deck.local = nur an einem Handy, nichts geht an den Vermittlungsdienst */
+    const canRelay = !!(paired() && joined() && RELAY) && !deck.local && !P().partner.check; /* 3.54.0: deck.local = nur an einem Handy, nichts geht an den Vermittlungsdienst. Nachbesserung 2: Antworten gehen erst nach „Ja, stimmt“ raus */
     const mode = (!forcePass && canRelay) ? 'relay' : 'pass';
     window.LZS && window.LZS.count('deck_open:' + deck.id);
     { let hit = false; P().inbox.forEach((m) => { if (m.t === 'match' && m.deck === deck.id && !m.read) { m.read = true; hit = true; } }); if (hit) { L.save(); renderInboxBadge(); flushSeen(); } }
@@ -503,6 +636,7 @@
     openMatch('<div class="match-head"><span></span><div class="eyebrow" style="margin:0">Übertrage …</div><span></span></div><div class="match-intro"><div class="match-emoji">🔒</div><p class="about">Deine Antworten werden verschlüsselt verglichen.</p></div>');
     try {
       const sd = g.sd || serverDeck(deck);
+      if (P().partner && P().partner.check) { setTimeout(offerCheck, 0); throw new Error('Erst bestätigen, dass das dein Schatz ist.'); } /* Nachbesserung 2: keine Antworten vor dem Ja */
       const hashes = await hashesFor(deck, sd, g.mine);
       await post('/match/put', { deck: sd, hashes });
       const rec = { date: new Date().toISOString(), mode: 'relay', mine: yesList(g.mine), open: [], matches: null, partnerDone: false, sd };
@@ -568,7 +702,7 @@
       const open = (rec.open || []).map((id) => deck.items.find((it) => it.id === id)).filter(Boolean);
       if (deck.common) noteCommon(deck, rec);
       html += '<div class="match-intro" style="padding-bottom:8px"><div class="match-emoji">' + (yes.length ? '💞' : '🫤') + '</div><h2>' + (yes.length ? yes.length + (deck.common ? (yes.length === 1 ? ' Gemeinsamkeit' : ' Gemeinsamkeiten') : ' Treffer') : (deck.common ? 'Noch nichts Gemeinsames' : 'Kein gemeinsames Ja')) + '</h2>' +
-        '<p class="about" style="font-size:17px">' + (yes.length ? (deck.hitText || 'Das wollt ihr beide. Alles andere bleibt geheim.') : (open.length ? 'Aber ihr seid beide bei ein paar Dingen offen – siehe unten.' : (deck.noneText || (deck.daily ? 'Heute nicht. Morgen gibt es neue Chancen – oder jemand gibt nach. 😉' : 'Vielleicht beim nächsten Mal. Papillon empfiehlt: Vielleicht großzügiger antippen.')))) + '</p></div>';
+        '<p class="about" style="font-size:17px">' + (yes.length ? (deck.hitText || 'Das wollt ihr beide. Was nur einer angetippt hat, zeigt die App nicht.') : (open.length ? 'Aber ihr seid beide bei ein paar Dingen offen – siehe unten.' : (deck.noneText || (deck.daily ? 'Heute nicht. Morgen gibt es neue Chancen – oder jemand gibt nach. 😉' : 'Vielleicht beim nächsten Mal. Papillon empfiehlt: Vielleicht großzügiger antippen.')))) + '</p></div>';
       if (yes.length) html += '<div class="match-list">' + yes.map((it) => matchItem(it, deck.yesLabel || 'Beide Ja', deck.adult)).join('') + '</div>';
       if (open.length) html += '<div class="eyebrow" style="margin-top:14px">' + L.esc(deck.openTitle || 'Beide offen dafür') + '</div><div class="match-list">' + open.map((it) => matchItem(it, deck.common && (rec.mine || []).indexOf(it.id) >= 0 ? 'Dein Ding, ' + name + ' ist neugierig' : (deck.openLabel || 'Vielleicht'), deck.adult)).join('') + '</div>';
       /* Mut-Karte: Themen, die nur mir wichtig sind, bleiben geheim – aber ich bekomme Hilfe, sie selbst anzusprechen */
@@ -793,9 +927,10 @@
   async function doJoin(code, btn) {
     const c = parseCode(code); if (!c) { L.toast(CODE_HINT); return; }
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
-    try { await joinPair(code); L.closeSheet(); renderAll(); if (window.LZC) window.LZC.celebrate(S().receiver); else { L.toast('💞 Verbunden! ' + S().receiver + ' bekommt gleich Bescheid.'); L.spawnHearts(14); } setTimeout(() => pull(true), 1500); return true; }
+    try { await joinPair(code); L.closeSheet(); renderAll(); L.toast('💞 Fast verbunden – gleich noch kurz bestätigen'); setTimeout(() => pull(true), 1500); return true; } /* 3.75.0: gefeiert wird erst nach „Ja“ (confirmPartner) */
     catch (e) {
-      const msg = e.code === 'full' ? 'Dieser Code ist schon mit einem anderen Gerät verbunden.' : e.code === 'unknown' ? 'Code unbekannt oder abgelaufen (48 h).' : e.code === 'same device' ? 'Das ist dein eigener Code.' : e.code === 'update' ? 'Bitte die App deines Schatzes aktualisieren (einmal schließen und neu öffnen) – dann klappt es.' : e.status === 429 ? 'Zu viele Versuche. Bitte morgen nochmal.' : (e.message || 'Fehler');
+      /* Nachbesserung 2 (17.12.2026): Nach dem Update ersetzt die einladende App einen alten Code sofort – bei „unbekannt“ deshalb um einen neuen bitten */
+      const msg = e.code === 'full' ? 'Dieser Code ist schon mit einem anderen Gerät verbunden. Hast du ihn gerade erst bekommen? Dann sollte dein Schatz trennen und dir einen neuen schicken.' : e.code === 'unknown' ? 'Code unbekannt oder abgelaufen (48 h). Bitte deinen Schatz um einen neuen Code.' : e.code === 'same device' ? 'Das ist dein eigener Code.' : e.code === 'update' ? 'Bitte die App deines Schatzes aktualisieren (einmal schließen und neu öffnen) – dann klappt es.' : e.code === 'inviter' ? 'Dieser Code stammt aus einer älteren App-Version und gilt nicht mehr. Bitte deinen Schatz, die App einmal ganz zu schließen und neu zu öffnen – dann zeigt sie einen neuen Code.' : e.status === 429 ? 'Zu viele Versuche. Bitte morgen nochmal.' : (e.message || 'Fehler');
       L.toast(msg); if (btn) { btn.disabled = false; btn.textContent = 'Beitreten'; }
       return false;
     }
@@ -825,7 +960,8 @@
       });
       return;
     }
-    L.confirmSheet('💞 Apps verbinden?', S().receiver + ' hat dir einen Verbindungs-Code geschickt. Jetzt verbinden?', 'Verbinden', () => { P().pendingPair = null; L.save(); doJoin(code); });
+    /* 3.75.0 (B9): Der Link kann von jedem stammen – nicht behaupten, er komme vom Schatz */
+    L.confirmSheet('💞 Apps verbinden?', 'Du hast einen Verbindungs-Code geöffnet. Verbinde nur, wenn ihn ' + (S().receiver || 'dein Schatz') + ' dir geschickt hat.', 'Verbinden', () => { P().pendingPair = null; L.save(); doJoin(code); });
   }
 
   /* ---------- Post (3.43.0): alles zwischen euch in einem Verlauf ----------
@@ -978,8 +1114,13 @@
     else {
       c.classList.remove('hidden');
       const head = '<div class="eyebrow zw-head">Zwischen euch</div>';
-      if (!p) c.innerHTML = head + '<p class="zw-one">Verbinde deine App mit der von ' + L.esc(S().receiver) + '.</p><div class="row wrap zw-foot"><button class="pill-btn small primary" data-pair>Jetzt verbinden</button><button class="pill-btn small ghost" data-bock>🔥 Bock heute?</button></div>';
+      if (!p) c.innerHTML = head + '<p class="zw-one">Verbinde deine App mit der von ' + L.esc(S().receiver) + '.</p>' +
+        (leavePending() ? '<p class="zw-one" data-leavewait>⏳ Trennen beim Dienst noch nicht bestätigt – die App versucht es weiter.</p>' : '') + /* 3.75.0: ausstehend statt still */
+        '<div class="row wrap zw-foot"><button class="pill-btn small primary" data-pair>Jetzt verbinden</button><button class="pill-btn small ghost" data-bock>🔥 Bock heute?</button></div>';
       else if (!p.joined) c.innerHTML = head + '<p class="zw-one">⏳ Dein Code ist bereit – ' + L.esc(S().receiver) + ' muss ihn noch öffnen.</p><div class="row wrap zw-foot"><button class="pill-btn small primary" data-pair>Link schicken</button><button class="pill-btn small ghost" data-check>Prüfen</button></div>';
+      else if (p.check) c.innerHTML = head + (p.name /* 3.75.0 (B9): Bestätigung offen – erst danach teilt die App Persönliches */
+        ? '<p class="zw-one">💞 Fast verbunden – ist ' + L.esc(p.name) + ' dein Schatz?</p><div class="row wrap zw-foot"><button class="pill-btn small primary" data-confirm>Bestätigen</button></div>'
+        : '<p class="zw-one">💞 Fast verbunden – warte kurz auf ' + L.esc(S().receiver) + '.</p>');
       else {
         const a = activityHtml(n);
         c.innerHTML = head + a.html + '<div class="row wrap zw-foot"><button type="button" class="pill-btn small' + (n ? ' primary' : '') + '" data-go="post">📬 Alles ansehen <span class="badge' + (n ? '' : ' hidden') + '" id="inboxBadge">' + (n > 9 ? '9+' : n) + '</span></button><button type="button" class="pill-btn small ghost" data-bock>🔥 Bock heute?</button></div>';
@@ -990,6 +1131,7 @@
       c.querySelectorAll('[data-gact]').forEach((b) => { b.onclick = () => { const x = activity()[Number(b.dataset.gact)]; if (x && x.open) x.open(); }; });
       c.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { const deck = deckById(b.dataset.act); if (deck) openDeckFromStatus(deck); }; });
       const ck = c.querySelector('[data-check]'); if (ck) ck.onclick = async () => { ck.textContent = '…'; await pull(true); renderAll(); if (!joined()) L.toast('Noch nicht beigetreten'); };
+      const cf = c.querySelector('[data-confirm]'); if (cf) cf.onclick = offerCheck;
     }
     // Solange die Apps nicht verbunden sind: oben auf der Startseite zeigen, was das Verbinden bringt. „Später“ blendet es für drei Tage aus.
     const pp = $('pairPromo');
@@ -1148,19 +1290,23 @@
   $('nav-home').addEventListener('click', () => { renderHomeCards(); pull(); });
   $('nav-settings').addEventListener('click', renderSettingsCard);
   $('nav-time').addEventListener('click', renderGiftRadar);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(true); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { flushLeave(); pull(true); } });
+  window.addEventListener('online', () => { flushLeave(); }); /* 3.75.0: liegengebliebenes Trennen nachholen */
   window.addEventListener('focus', () => pull());
   setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 45000);
   $('obFinish').addEventListener('click', () => setTimeout(() => { renderAll(); offerPendingPair(); }, 80));
 
-  window.LZP = { enc: encrypt, dec: decrypt, devId, createPair, doJoin, searchSheet, searchFormHtml, bindSearch, activity, deckStatus, openDeckFromStatus, explored, P, paired, joined, partnerName, sendOrShare, sendCoupon, send, pull, pairSheet, inboxSheet, renderPost, timeline, openItem, react, reactBar, REACTS, playDeck, renderDecks, renderAll, renderGiftRadar, amazonUrl, tips, tipOf, tipsHtml, bindTips, mountTips, leavePair, unread, RELAY, on, inboxType, openMatch, closeMatch, online, pairLink, ideaSheet, reportSheet, iosBrowser, commonSheet, renderCommon, pushOn, pushOff, pushSupported, renderPush, partnerPron: () => (P().partner && P().partner.pron) || '', announce: () => { if (paired() && joined()) send({ t: 'hello', name: S().sender, pron: S().pron || '' }).catch(() => {}); } };
+  window.LZP = { enc: encrypt, dec: decrypt, devId, createPair, doJoin, searchSheet, searchFormHtml, bindSearch, activity, deckStatus, openDeckFromStatus, explored, P, paired, joined, partnerName, sendOrShare, sendCoupon, send, pull, pairSheet, inboxSheet, renderPost, timeline, openItem, react, reactBar, REACTS, playDeck, renderDecks, renderAll, renderGiftRadar, amazonUrl, tips, tipOf, tipsHtml, bindTips, mountTips, leavePair, leaveRemember, leaveNow: leaveSend, unread, RELAY, on, inboxType, openMatch, closeMatch, online, pairLink, ideaSheet, reportSheet, iosBrowser, commonSheet, renderCommon, pushOn, pushOff, pushSupported, renderPush, partnerPron: () => (P().partner && P().partner.pron) || '', announce: () => { if (paired() && joined()) send({ t: 'hello', name: S().sender, pron: S().pron || '' }).catch(() => {}); } };
+  /* 3.75.0 (B9): Code noch mit der Vorversion erzeugt und noch nicht geöffnet – auch dann erst nach „Ist das dein Schatz?“ teilen */
+  { const p0 = P().partner; if (p0 && p0.role === 'a' && !p0.joined && p0.check === undefined) { p0.check = 1; L.save(); } }
   renderAll(); handlePairParam();
   if (window.LZF) { window.LZF.renderPiek(); window.LZF.renderGiftRadar && window.LZF.renderGiftRadar(); }
   /* Erst abholen, wenn alle Skripte geladen sind (naehe.js meldet eigene Nachrichtenarten an) */
   const firstPull = () => {
+    flushLeave(); /* 3.75.0: auch nach „Alles löschen“ (dann ist die App noch nicht eingerichtet) */
     if (!S().onboarded) return;
     if (/[?&]postfach=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} openFromPush(); } else pull(true);
-    setTimeout(offerPendingPair, 400); setTimeout(pushCheck, 1200);
+    setTimeout(offerPendingPair, 400); setTimeout(pushCheck, 1200); setTimeout(offerCheck, 900); /* 3.75.0 (B9): offene Bestätigung erneut anbieten */
   };
   if (document.readyState === 'complete') setTimeout(firstPull, 0); else window.addEventListener('load', firstPull);
 })();
