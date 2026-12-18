@@ -453,10 +453,13 @@ async function handle(req, env, ctx) {
        Der Text steht so im Fehler, weil ältere Apps unbekannte Fehler wörtlich anzeigen. */
     if (body.ck !== 1) return err(UPDATE_FIRST, 426, req, env);
     const p = await env.DB.prepare('SELECT * FROM pairs WHERE id = ?').bind(body.pair).first();
-    if (!p) return err('unknown', 404, req, env);
-    /* Neue Paare (ab 3.48.0) verlangen den Beitritts-Nachweis aus dem geheimen Teil des Codes – die Paar-ID allein reicht nicht */
-    const want = jtOf(p.jt);
-    if (want && !(isJt(body.jt) && sameStr(body.jt, want))) return err(isJt(body.jt) ? 'unknown' : 'update', isJt(body.jt) ? 404 : 426, req, env);
+    /* Neue Paare (ab 3.48.0) verlangen den Beitritts-Nachweis aus dem geheimen Teil des Codes – die Paar-ID allein reicht nicht.
+       Nachbesserung 4 (Zweitprüfung Runde 4, 18.12.2026): Vor einem gültigen Nachweis antwortet der Dienst immer gleich (404 unknown) –
+       ob es die Kennung gibt, ob der Nachweis fehlt oder falsch ist, ob das Paar aus der Zeit vor 3.48.0 stammt (ohne Nachweis, dort kam
+       vorher „full“ oder „inviter“). Vorher hießen diese Fälle 404, 426 update, 409 full oder 426 inviter; daran ließ sich ohne den Code
+       erkennen, welche Kennungen vergeben sind. Aktuelle Apps senden den Nachweis immer mit; ältere Apps bekommen oben UPDATE_FIRST. */
+    const want = p ? jtOf(p.jt) : null;
+    if (!want || !(isJt(body.jt) && sameStr(body.jt, want))) return err('unknown', 404, req, env);
     if (p.a_dev === body.dev) return err('same device', 409, req, env);
     if (p.b_dev && p.b_dev !== body.dev) return err('full', 409, req, env);
     /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Eine Einladung aus einer älteren App schickt Jahrestage, Geburtstag und

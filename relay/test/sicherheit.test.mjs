@@ -2,7 +2,8 @@
 // Vorher: npx wrangler d1 migrations apply schmetterlingsfutter --local --config relay/wrangler.jsonc
 //         npx wrangler dev --config relay/wrangler.jsonc --port 8787 --ip 127.0.0.1 --var DEV:1
 // Prüft: Beitritt nur mit Nachweis und nur mit einer App, die erst fragt (3.75.0), neue Kopplung nur zu Einladungen aus einer App, die erst fragt
-// (Nachbesserung 2), bestehende Paare weiter gültig, ohne Zugang überall dieselbe Antwort (Nachbesserung 3), Bremsen bei Paar-Anlage, Beitritt
+// (Nachbesserung 2), bestehende Paare weiter gültig, ohne Zugang überall dieselbe Antwort (Nachbesserung 3), beim Beitritt vor gültigem Nachweis
+// immer dieselbe Antwort (Nachbesserung 4), Bremsen bei Paar-Anlage, Beitritt
 // und Umzug, keine internen Fehlertexte,
 // CORS nur für erlaubte Adressen. Für „bestehende Paare“ legt der Test ein altes, verbundenes Paar direkt in der lokalen Datenbank an:
 // D1_CMD (Vorgabe: npx wrangler d1 execute schmetterlingsfutter --local, im Ordner relay/ ausführen).
@@ -22,10 +23,16 @@ const jt = rnd(16);
 let [s, r] = await post('/pair/new', { dev: rnd(), jt, ck: 1 });
 ok(s === 200 && r.pair, 'Paar mit Nachweis angelegt');
 const pair = r.pair;
+/* Nachbesserung 4 (Zweitprüfung Runde 4, 18.12.2026): vor gültigem Nachweis immer dieselbe Antwort wie für eine unbekannte Kennung */
+let rNone; [s, rNone] = await post('/pair/join', { pair: 'ZZZZZZ', dev: rnd(), jt: rnd(16), ck: 1 });
+ok(s === 404 && rNone.error === 'unknown', 'Beitritt zu unbekannter Kennung: 404 unknown');
+const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 [s, r] = await post('/pair/join', { pair, dev: rnd(), ck: 1 });
-ok(s === 426 && r.error === 'update', 'Beitritt ohne Nachweis abgelehnt (alte App → Hinweis aktualisieren)');
+ok(s === 404 && same(r, rNone), 'Beitritt ohne Nachweis abgelehnt – dieselbe Antwort wie bei unbekannter Kennung (vorher 426 update)');
+[s, r] = await post('/pair/join', { pair, dev: rnd(), jt: 'kaputt', ck: 1 });
+ok(s === 404 && same(r, rNone), 'Beitritt mit kaputtem Nachweis: dieselbe Antwort');
 [s, r] = await post('/pair/join', { pair, dev: rnd(), jt: rnd(16), ck: 1 });
-ok(s === 404 && r.error === 'unknown', 'Beitritt mit falschem Nachweis abgelehnt (verrät nicht, dass es das Paar gibt)');
+ok(s === 404 && same(r, rNone), 'Beitritt mit falschem Nachweis abgelehnt (verrät nicht, dass es das Paar gibt)');
 [s, r] = await post('/pair/join', { pair, dev: rnd(), jt });
 ok(s === 426 && /aktualisiere zuerst deine App/.test(r.error), 'Beitritt mit älterer App (ohne „Ist das dein Schatz?“) abgelehnt, Hinweis zum Aktualisieren');
 [s, r] = await post('/pair/join', { pair: 'ZZZZZZ', dev: rnd(), jt });
@@ -61,7 +68,9 @@ ok(s === 200 && r.old === true, '… und die einladende App erfährt old (holt n
 [s, r] = await post('/pair/new', { dev: rnd() });
 const oldest = r.pair;
 [s, r] = await post('/pair/join', { pair: oldest, dev: rnd(), ck: 1 });
-ok(s === 426 && r.error === 'inviter', 'Einladung ganz ohne Nachweis (vor 3.48.0) ebenso abgelehnt');
+ok(s === 404 && same(r, rNone), 'Einladung ganz ohne Nachweis (vor 3.48.0) ebenso abgelehnt – dieselbe Antwort wie unbekannt (vorher 426 inviter)');
+[s, r] = await post('/pair/join', { pair: oldest, dev: rnd(), jt: rnd(16), ck: 1 });
+ok(s === 404 && same(r, rNone), '… auch mit irgendeinem Nachweis');
 [s, r] = await post('/msg/pull', { pair, dev: rnd(), token: rnd() });
 ok(s === 401, 'Abholen mit falschem Zugang weiter 401');
 
@@ -91,7 +100,16 @@ ok(s === 200 && r.joined === true && !r.old && (r.messages || []).length === 1, 
 [s, r] = await post('/pair/join', { pair: lp, dev: lb, jt: ljt, ck: 1 });
 ok(s === 200 && r.token, 'bestehendes Paar: dasselbe Handy darf erneut beitreten');
 [s, r] = await post('/pair/join', { pair: lp, dev: rnd(), jt: ljt, ck: 1 });
-ok(s === 409 && r.error === 'full', 'bestehendes Paar: drittes Handy bleibt draußen');
+ok(s === 409 && r.error === 'full', 'bestehendes Paar: drittes Handy mit dem Code bleibt draußen');
+[s, r] = await post('/pair/join', { pair: lp, dev: rnd(), jt: rnd(16), ck: 1 });
+ok(s === 404 && same(r, rNone), 'bestehendes Paar: ohne den Code nur „unbekannt“ – kein „full“, das die Kennung verrät');
+/* Paar aus der Zeit vor 3.48.0 (ohne Nachweis), schon verbunden: vorher 409 full für jeden, der die Kennung rät */
+const lq = 'N' + lp.slice(1), lqa = rnd(), lqat = rnd(16);
+execSync(D1_CMD + ' --command "INSERT INTO pairs (id, created, a_dev, a_tok, b_dev, b_tok, last_seen, jt) VALUES (\'' + lq + '\', ' + Date.now() + ', \'' + lqa + '\', \'' + lqat + '\', \'' + rnd() + '\', \'' + rnd(16) + '\', ' + Date.now() + ', NULL)"', { stdio: 'ignore' });
+[s, r] = await post('/pair/join', { pair: lq, dev: rnd(), jt: rnd(16), ck: 1 });
+ok(s === 404 && same(r, rNone), 'verbundenes Paar ohne Nachweis (vor 3.48.0): Beitritt sagt nur „unbekannt“ (vorher full)');
+[s, r] = await post('/msg/send', { pair: lq, dev: lqa, token: lqat, body: 'eA.eA' });
+ok(s === 200, '… und läuft weiter (Senden klappt)');
 
 const lpC = 'M' + lp.slice(1), lbC = rnd(), ljtC = 'c' + rnd(16).slice(1);
 execSync(D1_CMD + ' --command "INSERT INTO pairs (id, created, a_dev, a_tok, b_dev, b_tok, last_seen, jt) VALUES (\'' + lpC + '\', ' + Date.now() + ', \'' + rnd() + '\', \'' + rnd(16) + '\', \'' + lbC + '\', \'' + rnd(16) + '\', ' + Date.now() + ', \'' + ljtC + '\')"', { stdio: 'ignore' });
@@ -100,7 +118,6 @@ ok(s === 200 && r.token, 'bestehendes Paar mit Nachweis „c…“: dasselbe Han
 
 // 5) Ohne gültigen Zugang überall dieselbe Antwort (Nachbesserung 3): falscher Zugang, unbekanntes oder schon getrenntes Paar → 401 auth.
 //    Vorher (Nachbesserung 2) hieß „Paar weg“ beim Trennen 200 gone – daran ließ sich ohne Zugang erkennen, welche Kennungen vergeben sind.
-const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 let r401; [s, r401] = await post('/pair/leave', { pair: newPair, dev: devB, token: rnd(16) });
 ok(s === 401 && r401.error === 'auth', 'Trennen mit falschem Zugang: 401, Paar bleibt');
 [s, r] = await post('/msg/pull', { pair: newPair, dev: devN, token: newTok });
