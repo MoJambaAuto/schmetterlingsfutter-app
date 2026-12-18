@@ -58,4 +58,16 @@ ok(s === 200 && !r.result.isError && /Spielidee/.test(r.result.content[0].text),
 ok(s === 200 && !r.result.isError, 'ohne arguments → normale Antwort');
 [s, r] = await rufe({ jsonrpc: '2.0', id: 19, method: 'tools/call', params: { name: 'spielidee', arguments: { ['x'.repeat(500)]: 1 } } });
 ok(werkzeugFehler(r) !== '' && werkzeugFehler(r).length < 200, 'langes fremdes Feld → Werkzeugfehler, Text gekürzt');
+/* Runde 3 (18.12.2026): fehlende arguments und {} sind erlaubt, null nicht – für alle drei Werkzeuge */
+let nr = 30;
+for (const name of ['paarfrage_heute', 'spielidee', 'fund_des_tages']) {
+  [s, r] = await rufe({ jsonrpc: '2.0', id: nr++, method: 'tools/call', params: { name } });
+  ok(s === 200 && r.result && !r.result.isError, `${name} ohne arguments → normale Antwort`);
+  [s, r] = await rufe({ jsonrpc: '2.0', id: nr++, method: 'tools/call', params: { name, arguments: {} } });
+  ok(s === 200 && r.result && !r.result.isError, `${name} mit {} → normale Antwort`);
+  [s, r] = await rufe({ jsonrpc: '2.0', id: nr++, method: 'tools/call', params: { name, arguments: null } });
+  ok(s === 200 && /muss ein Objekt sein oder ganz fehlen/.test(werkzeugFehler(r)), `${name} mit arguments: null → Werkzeugfehler`);
+}
+[s, r] = await rufe({ jsonrpc: '2.0', id: nr++, method: 'tools/call', params: { name: 'spielidee', arguments: { zufall: null } } });
+ok(/true oder false/.test(werkzeugFehler(r)), 'spielidee mit zufall: null → Werkzeugfehler');
 console.log(fail ? `${fail} Fehler` : 'alles ok'); process.exit(fail ? 1 : 0);

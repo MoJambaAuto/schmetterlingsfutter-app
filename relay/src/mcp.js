@@ -58,8 +58,10 @@ const TOOLS = [
    sie sieht und den Aufruf korrigieren kann (MCP SEP-1303); ein unbekanntes Werkzeug bleibt ein Protokollfehler. */
 const kurz = (x, n = 40) => { const t = typeof x === 'string' ? x : JSON.stringify(x); return t === undefined ? String(x) : (t.length > n ? t.slice(0, n) + '…' : t); };
 export function eingabeFehler(tool, args) {
-  if (args === undefined || args === null) return null;
-  if (typeof args !== 'object' || Array.isArray(args)) return `Ungültige Eingabe für ${tool.name}: arguments muss ein Objekt sein.`;
+  /* Runde 3 (18.12.2026): Nur Weglassen ist erlaubt. null ist kein Objekt (MCP-Schema: arguments?: object) und wird wie jede andere
+     Nicht-Objekt-Eingabe als Werkzeugfehler gemeldet. */
+  if (args === undefined) return null;
+  if (args === null || typeof args !== 'object' || Array.isArray(args)) return `Ungültige Eingabe für ${tool.name}: arguments muss ein Objekt sein oder ganz fehlen.`;
   const props = tool.inputSchema.properties || {};
   const erlaubt = Object.keys(props);
   for (const [k, v] of Object.entries(args)) {
