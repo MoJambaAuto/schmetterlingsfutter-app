@@ -62,24 +62,48 @@
     if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
     try { while (cur < PUFFER) { cur++; history.pushState(mark(cur), '', location.href); } } catch (err) {}
     top = cur;
+    if (cur > 0 && watcher) { const w = watcher; watcher = null; try { w.destroy(); } catch (err) {} } /* ab jetzt trägt der Verlauf */
   }
   const arm = () => topUp();
   ['pointerup', 'click', 'touchend'].forEach((t) => window.addEventListener(t, topUp, true));
   function go(target) { if (target === cur) return; jump = target; try { history.go(target - cur); } catch (e) { jump = null; } setTimeout(() => { jump = null; }, 1200); }
+  /* Ein Zurück-Druck: oberstes Fenster zu, eine Ebene zurück, zur Startseite – sonst true = „App würde jetzt schließen“ */
+  function step() {
+    const top1 = layers()[0];
+    if (top1) { try { top1.close(); } catch (err) {} return false; }
+    if (backInside()) return false;
+    if (!homeActive()) { L.showView('home'); window.scrollTo(0, 0); return false; }
+    return true;
+  }
   window.addEventListener('popstate', (e) => {
     const s = e.state, prev = cur;
     cur = s && s.sfGuard ? s.i : Math.max(0, cur - 1);
     if (jump !== null) { if (cur === jump) jump = null; return; } /* eigener Sprung, keine Taste */
     if (cur >= prev) return;
-    const top1 = layers()[0];
-    if (top1) { try { top1.close(); } catch (err) {} return; }
-    if (backInside()) return;
-    if (!homeActive()) { L.showView('home'); window.scrollTo(0, 0); return; }
+    if (!step()) return;
     /* Startseite: einmal warnen, der nächste Druck schließt die App */
     L.toast('Nochmal Zurück drücken zum Beenden');
     if (exitTimer) clearTimeout(exitTimer);
     go(0);
     exitTimer = setTimeout(() => { exitTimer = null; if (jump === null && cur === 0 && top > 0) go(top); }, 2500);
   });
+
+  /* 3.75.3: Direkt nach dem Start (noch nichts angetippt) erlaubt Chrome keinen haltbaren Verlaufseintrag – der erste
+     Zurück-Druck schloss die App ohne Hinweis (Handy-Test 18.12.2026). Chrome gibt jeder Seite aber genau einen
+     „CloseWatcher“ ohne Antippen frei (Regel: Zurück-Drücke zum Verlassen ≤ Berührungen + 2). Der fängt diesen ersten
+     Druck ab; beim ersten Antippen übernimmt wieder der Verlauf. Ältere Browser ohne CloseWatcher: wie bisher. */
+  let watcher = null;
+  function watch() {
+    if (watcher || cur > 0 || typeof window.CloseWatcher !== 'function') return;
+    try { watcher = new window.CloseWatcher(); } catch (e) { watcher = null; return; }
+    watcher.onclose = () => {
+      watcher = null;
+      if (!step()) { watch(); return; } /* z. B. ein beim Start offenes Fenster geschlossen – weiter abfangen */
+      L.toast('Nochmal Zurück drücken zum Beenden');
+      if (exitTimer) clearTimeout(exitTimer);
+      exitTimer = setTimeout(() => { exitTimer = null; watch(); }, 2500); /* Zeit verstrichen: wieder abfangen, falls Chrome es erlaubt */
+    };
+  }
+  watch();
   window.LZB = { layers, arm };
 })();

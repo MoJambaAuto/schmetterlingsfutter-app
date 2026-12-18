@@ -23,7 +23,11 @@ const MODEL = () => {
   Object.defineProperty(History.prototype, 'length', { get() { return E.length; }, configurable: true });
   History.prototype.go = function (n) { const t = idx + (n || 0); if (t < 0 || t >= E.length || !n) return; idx = t; fire(); };
   History.prototype.back = function () { this.go(-1); };
-  H.browserBack = () => { if (H.closed) return 'zu'; let t = idx - 1; while (t >= 0 && E[t].skip) t--; if (t < 0) { H.closed = true; return 'zu'; } idx = t; honor = false; fire(); return 'ok'; };
+  /* Android-Zurück geht zuerst an einen offenen CloseWatcher (3.75.3) */
+  const CW = window.CloseWatcher; const watchers = [];
+  if (CW) { window.CloseWatcher = function (o) { const w = new CW(o); const rec = { w, on: true }; watchers.push(rec); const d = w.destroy.bind(w), c = w.close.bind(w); w.destroy = () => { rec.on = false; d(); }; w.close = () => { rec.on = false; c(); }; return w; }; }
+  H.watchers = () => watchers.filter((r) => r.on).length;
+  H.browserBack = () => { if (H.closed) return 'zu'; const ow = watchers.filter((r) => r.on).pop(); if (ow) { ow.w.close(); return 'watcher'; } let t = idx - 1; while (t >= 0 && E[t].skip) t--; if (t < 0) { H.closed = true; return 'zu'; } idx = t; honor = false; fire(); return 'ok'; };
 };
 let fail = 0; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
 const browser = await chromium.launch(); const errors = [];
@@ -74,6 +78,31 @@ console.log('Hinweis verstrichen (3 s): wieder Hinweis statt sofort zu');
   await back(page); await sleep(3000); const a = await st(page); await back(page); const b = await st(page); await back(page); const c = await st(page);
   ok(!a.closed && !b.closed && b.toasts === 2, 'nach Ablauf: zweiter Hinweis statt Schließen ' + b.E);
   ok(c.closed, 'danach schließt der nächste Druck');
+  await ctx.close(); }
+console.log('3.75.3: Zurück direkt nach dem Öffnen, ohne Antippen');
+{ const { ctx, page } = await open();
+  const w0 = await page.evaluate(() => __H.watchers());
+  await back(page); const a = await st(page); await back(page); const b = await st(page);
+  ok(w0 === 1, 'beim Start wartet genau ein CloseWatcher');
+  ok(!a.closed && a.toasts === 1, '1. Zurück: Hinweis, App bleibt offen');
+  ok(b.closed && b.toasts === 1, '2. Zurück schließt, kein zweiter Hinweis');
+  await ctx.close(); }
+{ const { ctx, page } = await open();
+  await back(page); await sleep(3000); await back(page); const a = await st(page);
+  ok(!a.closed && a.toasts === 2, 'Hinweis verstrichen (3 s): wieder Hinweis statt sofort zu');
+  await ctx.close(); }
+{ const { ctx, page } = await open();
+  await tapPlay(page); const w = await page.evaluate(() => __H.watchers());
+  ok(w === 0, 'nach dem ersten Antippen übernimmt der Verlauf (CloseWatcher weg)');
+  await back(page); const a = await st(page); await back(page); const b = await st(page); await back(page); const c = await st(page);
+  ok(a.home && !a.closed && a.toasts === 0 && b.toasts === 1 && !b.closed && c.closed, 'Spielen → Zurück Heute → Hinweis → zu');
+  await ctx.close(); }
+{ const { ctx, page } = await open();
+  await page.evaluate(() => LZ.openSheet('<h3>Test</h3><button data-close>x</button>'));
+  await back(page); const a = await page.evaluate(() => document.getElementById('modal').classList.contains('open')); const s1 = await st(page);
+  await back(page); const s2 = await st(page);
+  ok(!a && !s1.closed && s1.toasts === 0, 'beim Start offenes Fenster: 1. Zurück schließt nur das Fenster');
+  ok(!s2.closed && s2.toasts === 1, 'danach Hinweis statt sofort zu');
   await ctx.close(); }
 console.log('Geschenk suchen');
 { const { ctx, page } = await open();
