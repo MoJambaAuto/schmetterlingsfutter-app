@@ -116,8 +116,17 @@ async function gleich(A, B, label, wait = 12000) {
   return { a, b };
 }
 async function paar(optsA = {}, optsB = {}) { const A = await phone('A', optsA), B = await phone('B', optsB); if (!(await koppeln(A, B))) throw new Error('koppeln'); return { A, B }; }
+/* 3.75.0 (Zweitprüfung Runde 7, 18.12.2026): B öffnet das Spiel erst, wenn es angekommen ist. Auf dem Handy kommt dafür eine Push-Meldung,
+   danach holt die App ab; im Test ist der Service Worker gesperrt, also holt B wie nach einer Meldung selbst ab, bis das Spiel da ist
+   (höchstens 20 s). Vorher öffnete der Test nach fester Wartezeit: Kam das eine Abholen bei „langsam“ (HTTP 1–3 s) vor dem Spielstand beim
+   Dienst an, fehlte das Spiel bis zum nächsten Abholen im 45-s-Takt – „Spiel fehlt“ oder „HÄNGT“, bei 3.74.1 wie bei 3.75.0 (je 4 von 5). */
 async function beideOffen(A, B) {
-  await start(A); await sleep(800); await ev(B, () => LZP.pull(true)); await sleep(500);
+  await start(A); const t0 = Date.now(); await sleep(800);
+  const da = () => ev(B, () => Object.values(LZG2.games()).some((g) => g.kind === 'koenig' && g.mode === 'relay' && !g.ab));
+  let ok2 = false;
+  while (!(ok2 = await da()) && Date.now() - t0 < 20000) { await ev(B, () => LZP.pull(true).catch(() => {})); await sleep(300); }
+  ok(ok2, 'Spiel kam beim Schatz an (' + (Date.now() - t0) + ' ms, Grenze 20 s)');
+  if (process.env.V && ok2) console.log('  Spiel beim Schatz nach ' + (Date.now() - t0) + ' ms');
   await ev(B, () => { const g = Object.values(LZG2.games())[0]; if (g) LZG2.open(g.id); }); await sleep(1200);
 }
 const report = async (A, B, r) => { console.log('  Aktionen ' + r.acts + ', Würfe ' + r.rolls + ', live gesehen ' + r.liveRolls + (r.lat.length ? ', Verzögerung ms: ' + Math.min(...r.lat) + '–' + Math.max(...r.lat) : '')); const la = await logs(A), lb = await logs(B); const f = (l) => l.filter((x) => !/ist dran$|du bist dran$/.test(x)); if (f(la).length) console.log('  A-Log:', f(la).slice(0, 12)); if (f(lb).length) console.log('  B-Log:', f(lb).slice(0, 12)); };
