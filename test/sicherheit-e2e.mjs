@@ -27,6 +27,12 @@
 //             Trennen enden laufende Spiele hier (kein liegengebliebener Zug geht an eine neue Verbindung), eine neue Verbindung bekommt
 //             weder per Postfach noch per Spielraum ein Spiel der früheren; Sicherungen nur mit beendeten Spielen; ältere Versionen: beim Start
 //             enden Spiele, die vor der bestehenden Verbindung begannen.
+//         Nachbesserung 5: Spielstände älterer Versionen ohne Kennung der Verbindung – Spiele, die 5, 10 oder 11 Minuten vor der Verbindung,
+//             ohne Beginnzeit oder in den ersten 10 Minuten danach begannen, enden beim Start hier; ein beendetes Spiel einer früheren
+//             Verbindung mit wartendem Schlusszug geht nicht raus; ein Spiel mit fremder Kennung endet, ein Zug dazu ändert nichts; nichts
+//             davon geht per Postfach oder Spielraum raus, kein Einsatz verlässt das Handy. Unveränderte Verbindung: ein eindeutig späteres
+//             Spiel läuft weiter (Spielraum, wartender Schlusszug geht raus); neue Spiele tragen die Kennung (Anlegen und Empfangen); fehlt
+//             die Zeit der Verbindung, gilt kein Altbestand als eindeutig – auch nicht, wenn er erst während des Laufs auftaucht.
 //         B5  Spielstände mit HTML, fremder Spielart oder Kennung werden verworfen; ein echter Spielstand kommt weiter an.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdtemp } from 'node:fs/promises'; import path from 'node:path';
 import os from 'node:os'; import { execSync } from 'node:child_process';
@@ -371,11 +377,13 @@ resetRate();
   await ev(K, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await pull(M); await ev(M, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
   const sentK = await opened(K, logK);
   ok(frames.includes('open') && !sentK.some((o) => o && o.t === 'spiel') && !(await ev(M, () => Object.keys(LZG2.games()).some((k) => k === 'salt5' || k === 'sun5'))), 'nach dem Ja: Spielraum offen, die neue Verbindung bekommt trotzdem kein Spiel der früheren (weder Postfach noch Spielraum)');
-  /* ältere Versionen ließen Spiele einer früheren Verbindung laufen: Beim Start enden die, die vor der bestehenden Verbindung begannen */
-  const since = Date.parse((await state(K)).partner.since);
-  await ev(K, (a) => { const gs = LZG2.games();
+  /* ältere Versionen ließen Spiele einer früheren Verbindung laufen: Beim Start enden die, die vor der bestehenden Verbindung begannen.
+     Nachbesserung 5: Ein Spiel ohne Kennung läuft nur weiter, wenn es eindeutig danach begann (mindestens 10 Minuten nach Beginn der
+     Verbindung) – darum beginnt die Verbindung hier vor zwei Stunden und das laufende Spiel eine Stunde danach. */
+  const since = Date.now() - 72e5;
+  await ev(K, (a) => { const gs = LZG2.games(); LZ.S.partner.since = new Date(a.since).toISOString();
     gs.sleg5 = { id: 'sleg5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 3, prize: 'Aus älterer Version', created: a.since - 864e5, updated: a.since - 864e5, st: a.st[0], annc: 1 };
-    gs.snow5 = { id: 'snow5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: '', created: a.since + 1000, updated: Date.now(), st: a.st[1], annc: 1 };
+    gs.snow5 = { id: 'snow5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: '', created: a.since + 36e5, updated: Date.now(), st: a.st[1], annc: 1 };
     LZ.save(); }, { since, st: [wuerfel([6, 6, 5, 4, 3]), wuerfel([2, 3, 4, 5, 6])] });
   await K.page.reload(); await K.page.waitForFunction(() => window.LZP && window.LZG2, null, { timeout: 15000 }); await sleep(800);
   const gk2 = await ev(K, () => LZG2.games());
@@ -384,6 +392,69 @@ resetRate();
   const gm = await ev(M, () => LZG2.games());
   ok(!!gm.snow5 && !gm.sleg5, '… M stellt nur das Spiel der bestehenden Verbindung aus dem Spielraum her (Spielraum funktioniert)');
   for (const X of [K, Lq, M]) await X.ctx.close().catch(() => {});
+}
+
+/* ---------- Nachbesserung 5 (Zweitprüfung Runde 5): Spielstände älterer Versionen ----------
+   Ältere Versionen kannten am Spiel keine Kennung der Verbindung. Nachbesserung 4 beendete beim Start nur Spiele, die mehr als 10 Minuten
+   vor der bestehenden Verbindung begannen: Ein Spiel aus diesen 10 Minuten kam samt Einsatz in den Spielraum, ein beendetes Spiel mit
+   wartendem Schlusszug ging per Postfach raus – an eine womöglich neue Verbindung. Jetzt gehört ein Spiel ohne Kennung nur zur bestehenden
+   Verbindung, wenn es eindeutig danach begann (Beginn und letzte Änderung mindestens 10 Minuten nach partner.since); alles andere endet
+   hier, ohne dass etwas gesendet wird, der Verlauf bleibt. */
+resetRate();
+{
+  const wuerfel = (d) => ({ card: { a: {}, b: {} }, dice: d, held: [false, false, false, false, false], rolls: 0 });
+  const R = await phone('R6', 'localhost', { sender: 'Ria', receiver: 'Sam' }), Sq = await phone('S6', '127.0.0.1', { sender: 'Sam', receiver: 'Ria' });
+  await pairUp(R, Sq);
+  ok(!(await state(R)).partner.check && !(await state(Sq)).partner.check, 'R und S gekoppelt, beide bestätigt');
+  const pairR = (await state(R)).partner.pair, pairS = (await state(Sq)).partner.pair, since = Date.now() - 72e5, MIN = 6e4;
+  /* Stand nach dem Update aus einer älteren Version: Verbindung seit zwei Stunden, Spiele ohne Kennung */
+  await ev(R, (a) => { const gs = LZG2.games(); LZ.S.partner.since = new Date(a.since).toISOString();
+    const mk = (id, created, x) => { gs[id] = Object.assign({ id, kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: 'Einsatz ' + id, created, updated: created, st: a.st, annc: 1 }, x || {}); };
+    mk('fvor5', a.since - 5 * a.M); mk('fvor10', a.since - 10 * a.M); mk('fvor11', a.since - 11 * a.M); mk('fohne'); mk('fnach5', a.since + 5 * a.M);
+    mk('fschluss', a.since - 5 * a.M, { turn: 'done', winner: 'a', finished: true, unsent: true, n: 5 });
+    mk('ffremd', Date.now() - 30 * a.M, { pair: 'Fremde-Verbindung' });
+    mk('fjetzt', a.since + 60 * a.M, { updated: Date.now() - 5 * a.M });
+    mk('fjetztS', a.since + 70 * a.M, { turn: 'done', winner: 'a', finished: true, unsent: true, n: 4, updated: Date.now() - 4 * a.M });
+    LZ.save(); }, { since, M: MIN, st: wuerfel([6, 6, 5, 4, 3]) });
+  const logR = sentLog(R);
+  await R.page.reload(); await R.page.waitForFunction(() => window.LZP && window.LZG2, null, { timeout: 15000 }); await sleep(800);
+  await ev(R, () => window.dispatchEvent(new Event('online'))); await sleep(1500);
+  await ev(R, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await pull(Sq); await ev(Sq, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
+  const gr = await ev(R, () => LZG2.games()), sent = await opened(R, logR), gs6 = await ev(Sq, () => LZG2.games());
+  const ended = (g) => !!g && !!g.ab && g.turn === 'done' && !g.unsent;
+  const out = (id) => !sent.some((o) => o && o.t === 'spiel' && o.id === id) && !gs6[id];
+  ok(ended(gr.fvor5) && out('fvor5'), 'Spiel 5 Minuten vor der Verbindung: endet hier, weder Postfach noch Spielraum (vorher samt Einsatz im Spielraum)');
+  ok(ended(gr.fvor10) && out('fvor10'), '… 10 Minuten vor der Verbindung: ebenso');
+  ok(ended(gr.fvor11) && out('fvor11'), '… 11 Minuten vor der Verbindung: ebenso');
+  ok(ended(gr.fohne) && out('fohne'), 'Spiel ohne Beginnzeit: endet hier, nichts gesendet');
+  ok(ended(gr.fnach5) && out('fnach5'), 'Spiel 5 Minuten nach Beginn der Verbindung (nicht eindeutig): endet hier, nichts gesendet');
+  ok(!!gr.fschluss && !gr.fschluss.unsent && gr.fschluss.winner === 'a' && out('fschluss'), 'beendetes Spiel einer früheren Verbindung mit wartendem Schlusszug: Zug verworfen, Ergebnis bleibt, nichts gesendet (vorher per Postfach)');
+  ok(ended(gr.ffremd) && out('ffremd'), 'Spiel mit der Kennung einer anderen Verbindung: endet hier, nichts gesendet');
+  ok(!sent.some((o) => /Einsatz f(vor|ohne|nach|schluss|fremd)/.test(JSON.stringify(o))), 'kein Einsatz dieser Spiele hat das Handy verlassen');
+  ok(!!gr.fjetzt && !gr.fjetzt.ab && gr.fjetzt.turn === 'b' && gr.fjetzt.pair === pairR, 'unveränderte Verbindung: Spiel, das eindeutig danach begann, bekommt die Kennung und läuft weiter');
+  ok(!!gs6.fjetzt && gs6.fjetzt.pair === pairS && !gs6.fjetzt.ab, '… S stellt es aus dem Spielraum her (Spielraum funktioniert), mit der Kennung der Verbindung');
+  ok(!!gr.fjetztS && !gr.fjetztS.unsent && gr.fjetztS.pair === pairR && sent.some((o) => o && o.t === 'spiel' && o.id === 'fjetztS' && o.turn === 'done'), '… wartender Schlusszug eines Spiels dieser Verbindung geht raus (Nachsenden nach Funkloch bleibt)');
+  /* ein Zug zu einem Spiel einer anderen Verbindung ändert hier nichts */
+  await ev(Sq, (st) => LZP.send({ t: 'spiel', k: 'wuerfel', id: 'ffremd', n: 500, st, turn: 'a', prize: '', winner: null, op: 'move', by: 'b' }), wuerfel([1, 2, 3, 4, 5])); await sleep(500); await pull(R);
+  ok((await ev(R, () => LZG2.games().ffremd.n)) === 2, 'Zug zu einem Spiel einer anderen Verbindung wird nicht übernommen');
+  /* neue Spiele tragen die Kennung: beim Anlegen und beim Empfangen */
+  await ev(R, () => LZG2.newGame('beete'));
+  await ev(R, () => { const p = document.getElementById('pairParty'); if (p) p.remove(); document.querySelector('#g2Mode [data-m="relay"]').click(); document.querySelector('#modal [data-go]').click(); });
+  await R.page.waitForSelector('#g2Screen .g2-body', { timeout: 8000 }).catch(() => {}); await sleep(800); await pull(Sq);
+  const nid = await ev(R, () => (Object.values(LZG2.games()).find((g) => g.kind === 'beete' && g.mode === 'relay') || {}).id);
+  ok(!!nid && (await ev(R, (i) => LZG2.games()[i].pair, nid)) === pairR && (await ev(Sq, (i) => (LZG2.games()[i] || {}).pair, nid)) === pairS, 'neues Spiel trägt die Kennung der Verbindung – beim Anlegen und beim Empfangen');
+  /* fehlt die Zeit der Verbindung, ist kein Altbestand eindeutig – beim Start und während des Laufs (z. B. nach einem Umzug) */
+  await ev(R, (a) => { const gs = LZG2.games(); delete LZ.S.partner.since;
+    gs.fzeit = { id: 'fzeit', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: 'Einsatz fzeit', created: Date.now() - 30 * a.M, updated: Date.now() - a.M, st: a.st, annc: 1 };
+    LZ.save(); }, { M: MIN, st: wuerfel([2, 2, 3, 3, 4]) });
+  await R.page.reload(); await R.page.waitForFunction(() => window.LZP && window.LZG2, null, { timeout: 15000 }); await sleep(800);
+  await ev(R, (a) => { LZG2.games().flauf = { id: 'flauf', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'done', winner: 'a', finished: true, unsent: true, n: 6, prize: 'Einsatz flauf', created: Date.now() - 20 * a.M, updated: Date.now() - a.M, st: a.st, annc: 1 };
+    LZ.save(); window.dispatchEvent(new Event('online')); }, { M: MIN, st: wuerfel([5, 5, 5, 1, 2]) }); await sleep(1500);
+  await ev(R, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await pull(Sq); await ev(Sq, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
+  const gr2 = await ev(R, () => LZG2.games()), sent2 = await opened(R, logR), gs7 = await ev(Sq, () => LZG2.games());
+  ok(ended(gr2.fzeit) && !sent2.some((o) => o && o.id === 'fzeit') && !gs7.fzeit, 'Verbindung ohne Zeitangabe: Spiel ohne Kennung endet beim Start, nichts gesendet');
+  ok(!!gr2.flauf && !gr2.flauf.unsent && !sent2.some((o) => o && o.id === 'flauf') && !gs7.flauf, '… auch ein erst während des Laufs auftauchender Altbestand mit wartendem Zug geht nicht raus');
+  for (const X of [R, Sq]) await X.ctx.close().catch(() => {});
 }
 
 /* ---------- Mischpaar: neue App verschickt den Code, alte App öffnet ihn → Dienst verlangt das Update ---------- */
