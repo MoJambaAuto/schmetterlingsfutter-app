@@ -3,9 +3,10 @@
 import { mcp } from '../src/mcp.js';
 const ZIEL = process.argv[2];
 let fail = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fail++; };
-const rufe = async (body) => {
+const rufe = async (body, quelle) => {
   const init = { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify(body) };
-  const r = ZIEL ? await fetch(ZIEL, init) : await mcp(new Request('https://x/mcp', init), (u) => fetch(u));
+  const adresse = (ZIEL || 'https://x/mcp') + (quelle ? `?quelle=${encodeURIComponent(quelle)}` : '');
+  const r = ZIEL ? await fetch(adresse, init) : await mcp(new Request(adresse, init), (u) => fetch(u));
   const t = await r.text();
   return [r.status, t ? JSON.parse(t) : null];
 };
@@ -30,4 +31,15 @@ ok(s === 200 && !r.result.isError, 'spielidee zufall');
 ok(r.error && r.error.code === -32602, 'unbekanntes Werkzeug → Fehler');
 [s, r] = await rufe({ jsonrpc: '2.0', id: 6, method: 'gibtsnicht' });
 ok(r.error && r.error.code === -32601, 'unbekannte Methode → Fehler');
+/* 18.12.2026: Herkunft der Links je Assistent (ChatGPT ohne Zusatz, Claude mit ?quelle=claude) */
+[s, r] = await rufe({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'paarfrage_heute', arguments: {} } });
+ok(/utm_source=chatgpt&/.test(r.result.content[0].text) && /utm_source=chatgpt&/.test(r.result.structuredContent.app), 'ohne quelle: Links mit utm_source=chatgpt (ChatGPT-App unverändert)');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'spielidee', arguments: {} } }, 'claude');
+ok(/utm_source=claude&/.test(r.result.content[0].text) && /utm_source=claude&/.test(r.result.structuredContent.app), 'quelle=claude: Links mit utm_source=claude');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'paarfrage_heute', arguments: {} } }, 'x"><b>');
+ok(/utm_source=chatgpt&/.test(r.result.content[0].text) && !/<b>/.test(r.result.content[0].text), 'unbekannte quelle: kein fremder Wert im Link');
+[s, r] = await rufe([{ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'paarfrage_heute', arguments: {} } }], 'claude');
+ok(Array.isArray(r) && /utm_source=claude&/.test(r[0].result.content[0].text), 'Stapel-Anfrage mit quelle=claude');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'gibtsnicht' } }, 'claude');
+ok(r.error && /paarfrage_heute, spielidee, fund_des_tages/.test(r.error.message), 'unbekanntes Werkzeug nennt die vorhandenen');
 console.log(fail ? `${fail} Fehler` : 'alles ok'); process.exit(fail ? 1 : 0);

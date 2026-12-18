@@ -1,14 +1,16 @@
-/* Schmetterlingsfutter – MCP-Zugang für ChatGPT (und andere KI-Assistenten), seit 29.11.2026.
+/* Schmetterlingsfutter – MCP-Zugang für ChatGPT und Claude (und andere KI-Assistenten), seit 29.11.2026.
    Nur lesen, keine Anmeldung, keine Nutzerdaten, keine Datenbank: Die Werkzeuge geben nur öffentliche Inhalte aus,
    die ohnehin auf schmetterlingsfutter.de bzw. im Tagesfeed der App stehen.
    Protokoll: Model Context Protocol, „Streamable HTTP“ ohne Sitzung (jede POST-Anfrage für sich, Antwort als JSON).
-   Adresse: https://schmetterlingsfutter-relay.mojamba-automation.workers.dev/mcp
+   Adresse: https://schmetterlingsfutter-relay.mojamba-automation.workers.dev/mcp (ChatGPT-App)
+            dieselbe Adresse mit ?quelle=claude (Claude-Konnektor, seit 18.12.2026)
    Test: node relay/test/mcp.test.mjs */
 
 const FEED_TAGE = 'https://mojambaauto.github.io/amazon-engine/feed/inhalte/naechste-tage.json';
 const FEED_FUNDE = 'https://mojambaauto.github.io/amazon-engine/feed/funde.json';
-const APP = 'https://app.schmetterlingsfutter.de/?utm_source=chatgpt&utm_medium=app';
-const SITE = 'https://schmetterlingsfutter.de/?utm_source=chatgpt&utm_medium=app';
+/* 18.12.2026: Links tragen die Herkunft des Assistenten. Nur bekannte Werte; alles andere zählt wie bisher als ChatGPT. */
+const QUELLEN = ['chatgpt', 'claude'];
+const appLink = (quelle) => `https://app.schmetterlingsfutter.de/?utm_source=${QUELLEN.includes(quelle) ? quelle : 'chatgpt'}&utm_medium=app`;
 const VERSIONEN = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX = 64 * 1024;
 /* Domain-Nachweis für das OpenAI-Plugin-Portal (öffentlicher Wert, kein Geheimnis), 30.11.2026 */
@@ -62,7 +64,8 @@ async function holeJson(url, fetcher) {
 
 const text = (t, extra) => ({ content: [{ type: 'text', text: t }], ...(extra ? { structuredContent: extra } : {}) });
 
-export async function werkzeug(name, args, fetcher = fetch, datum = heuteBerlin()) {
+export async function werkzeug(name, args, fetcher = fetch, datum = heuteBerlin(), quelle = 'chatgpt') {
+  const APP = appLink(quelle);
   if (name === 'paarfrage_heute') {
     const d = await holeJson(FEED_TAGE, fetcher);
     const tage = Array.isArray(d && d.tage) ? d.tage : [];
@@ -97,7 +100,7 @@ const antwort = (obj, status = 200) => new Response(obj === null ? null : JSON.s
 });
 const fehler = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-async function eine(m, fetcher) {
+async function eine(m, fetcher, quelle) {
   if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return fehler(m && m.id, -32600, 'Invalid Request');
   const istNotiz = m.id === undefined || m.id === null;
   if (istNotiz) return null; /* notifications/initialized u. a.: nichts zurück */
@@ -115,8 +118,8 @@ async function eine(m, fetcher) {
     case 'ping': return { jsonrpc: '2.0', id: m.id, result: {} };
     case 'tools/list': return { jsonrpc: '2.0', id: m.id, result: { tools: TOOLS } };
     case 'tools/call': {
-      if (!TOOLS.some((t) => t.name === p.name)) return fehler(m.id, -32602, 'Unknown tool');
-      try { return { jsonrpc: '2.0', id: m.id, result: await werkzeug(p.name, p.arguments || {}, fetcher) }; }
+      if (!TOOLS.some((t) => t.name === p.name)) return fehler(m.id, -32602, `Unknown tool. Available: ${TOOLS.map((t) => t.name).join(', ')}`);
+      try { return { jsonrpc: '2.0', id: m.id, result: await werkzeug(p.name, p.arguments || {}, fetcher, undefined, quelle) }; }
       catch (e) { return { jsonrpc: '2.0', id: m.id, result: { ...text('Inhalt gerade nicht abrufbar. Bitte später erneut versuchen.'), isError: true } }; }
     }
     case 'resources/list': return { jsonrpc: '2.0', id: m.id, result: { resources: [] } };
@@ -132,10 +135,11 @@ export async function mcp(req, fetcher = fetch) {
   let body;
   try { const t = await req.text(); if (t.length > MAX) return antwort(fehler(null, -32600, 'Too large'), 413); body = JSON.parse(t); }
   catch (e) { return antwort(fehler(null, -32700, 'Parse error'), 400); }
+  const quelle = new URL(req.url).searchParams.get('quelle');
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((m) => eine(m, fetcher)))).filter(Boolean);
+    const out = (await Promise.all(body.map((m) => eine(m, fetcher, quelle)))).filter(Boolean);
     return out.length ? antwort(out) : antwort(null, 202);
   }
-  const r = await eine(body, fetcher);
+  const r = await eine(body, fetcher, quelle);
   return r ? antwort(r) : antwort(null, 202);
 }

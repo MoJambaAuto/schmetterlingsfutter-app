@@ -403,7 +403,7 @@ async function handle(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(req, env) });
   if (url.pathname === '/.well-known/openai-apps-challenge') return new Response(OPENAI_CHALLENGE, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-  if (url.pathname === '/mcp') return mcp(req); /* 29.11.2026: MCP-Zugang für ChatGPT, nur lesen (src/mcp.js) */
+  if (url.pathname === '/mcp') return mcp(req); /* 29.11.2026: MCP-Zugang für ChatGPT, seit 18.12.2026 auch Claude (?quelle=claude), nur lesen (src/mcp.js) */
   if (url.pathname.startsWith('/umzug/')) return umzug(url, req, env);
   if (url.pathname === '/raum') return raumEingang(req, env); /* 3.66.0: Echtzeit-Spielraum (WebSocket) */
   if (req.method === 'GET') {
