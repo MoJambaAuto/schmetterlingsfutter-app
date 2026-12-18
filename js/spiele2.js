@@ -246,17 +246,17 @@
   }
   /* Nachbesserung 5 (Zweitprüfung Runde 5, 18.12.2026): Jedes Spiel über zwei Handys trägt die Kennung seiner Verbindung (g.pair), gesetzt
      beim Anlegen, Empfangen und Wiederherstellen. Gesendet wird – Zug, Nachsenden, Spielraum, Beenden, Live – nur, wenn sie zur bestehenden
-     Verbindung passt (ours). Ältere Versionen kannten keine Kennung: Ein solches Spiel mit offenem Stand oder wartendem Zug gehört nur dann
-     zur bestehenden Verbindung, wenn es eindeutig danach begann – Beginn und letzte Änderung mindestens 10 Minuten nach partner.since
-     (Spielraum für abweichende Uhren; ein empfangenes Spiel trägt die Zeit des Dienstes). Alles andere endet hier, ohne dass etwas gesendet
-     wird; der Verlauf bleibt. Vorher endeten beim Start nur Spiele, die mehr als 10 Minuten vor der Verbindung begannen: Ein Spiel aus diesen
-     10 Minuten und ein beendetes Spiel mit wartendem Schlusszug gingen samt Einsatz an die neue Verbindung. */
+     Verbindung passt (ours). Vorher endeten beim Start nur Spiele, die mehr als 10 Minuten vor der Verbindung begannen: Ein Spiel aus diesen
+     10 Minuten und ein beendetes Spiel mit wartendem Schlusszug gingen samt Einsatz an die neue Verbindung.
+     Nachbesserung 6 (Zweitprüfung Runde 6): Ältere Versionen kannten keine Kennung, und Uhrzeiten sind kein Nachweis – ging die Geräteuhr
+     beim alten Spiel vor und wurde später korrigiert, sah ein Spiel der früheren Verbindung jünger aus als die bestehende. Darum endet jedes
+     Spiel ohne Kennung mit offenem Stand oder wartendem Zug hier, ohne dass etwas gesendet wird – einmalig nach dem Update; der Verlauf bleibt,
+     „Neu starten“ legt ein Spiel mit Kennung an. */
   function curPair() { const p = P() && P().P().partner; return (p && p.pair) || ''; }
   function adopt(g) {
     if (!g || g.mode !== 'relay' || g.pair || !(live2(g) || g.unsent || g.kfPending)) return false;
     const p = P() && P().P().partner; if (!p || !p.pair) return false;
-    const t0 = Date.parse(p.since || ''), late = (t) => Number.isFinite(t) && Number.isFinite(t0) && t >= t0 + 6e5;
-    if (late(g.created) && late(g.updated)) g.pair = p.pair; else endHere(g);
+    endHere(g);
     return true;
   }
   function ours(g) { if (adopt(g)) L.save(); const c = curPair(); return !!c && !!g && g.pair === c; }
@@ -1176,12 +1176,14 @@
      Solange der Schatz zuschaut, geht jeder Wurf und jeder Einzelzug als stille Nachricht (op 'live') hinterher.
      Bei offenem Spiel holt die App alle 2,5 s ab. Live-Nachrichten tragen die alte Zugnummer n – ältere Versionen verwerfen sie still. */
   const liveSeen = {}; let liveChain = Promise.resolve(), pollT = null, watchT = null, liveQ = [], liveBusy = false;
-  function sendQuiet(g, op, ev) { if (g.mode !== 'relay' || !on() || !ours(g)) return; const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; /* 3.47.1: Kopie – sonst tragen alle wartenden Nachrichten schon den Endstand */ if (ev) o.ev = ev;
-    if (op !== 'live') { liveChain = liveChain.then(() => P().send(o)).catch(() => {}); return; }
-    livePending = o; livePump(); }
+  function sendQuiet(g, op, ev) { if (g.mode !== 'relay' || !on() || !ours(g)) return; const pr = g.pair; const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; /* 3.47.1: Kopie – sonst tragen alle wartenden Nachrichten schon den Endstand */ if (ev) o.ev = ev;
+    /* Nachbesserung 6: Eine wartende Sendung bleibt an die Verbindung gebunden, für die sie entstand – wechselt die Verbindung, bevor sie
+       an der Reihe ist, fällt sie weg (geprüft unmittelbar vor dem Senden) */
+    if (op !== 'live') { liveChain = liveChain.then(() => { if (curPair() === pr) return P().send(o); }).catch(() => {}); return; }
+    livePending = { o, pr }; livePump(); }
   /* 3.47.1: Live-Stände nie stapeln – höchstens einer unterwegs, einer wartet (der neueste); bei langsamem Netz entfallen Zwischenstände statt nachzuhängen */
   let livePending = null, liveSending = false;
-  async function livePump() { if (liveSending || !livePending) return; liveSending = true; const o = livePending; livePending = null; try { await P().send(o); } catch (e) {} liveSending = false; livePump(); }
+  async function livePump() { if (liveSending || !livePending) return; liveSending = true; const x = livePending; livePending = null; if (curPair() === x.pr) { try { await P().send(x.o); } catch (e) {} } liveSending = false; livePump(); }
   function liveSend(g, ev) {
     if (!g || g.mode !== 'relay' || g.turn === 'done' || !ours(g)) return;
     if (E() && E().partnerOnline()) { E().live(liveObj(g, 'live', ev)); return; } /* 3.66.0: Schnellspur – kommt sofort an, ohne „Zuschauen“-Meldung */

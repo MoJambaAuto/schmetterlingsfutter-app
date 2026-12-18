@@ -30,9 +30,13 @@
 //         Nachbesserung 5: Spielstände älterer Versionen ohne Kennung der Verbindung – Spiele, die 5, 10 oder 11 Minuten vor der Verbindung,
 //             ohne Beginnzeit oder in den ersten 10 Minuten danach begannen, enden beim Start hier; ein beendetes Spiel einer früheren
 //             Verbindung mit wartendem Schlusszug geht nicht raus; ein Spiel mit fremder Kennung endet, ein Zug dazu ändert nichts; nichts
-//             davon geht per Postfach oder Spielraum raus, kein Einsatz verlässt das Handy. Unveränderte Verbindung: ein eindeutig späteres
-//             Spiel läuft weiter (Spielraum, wartender Schlusszug geht raus); neue Spiele tragen die Kennung (Anlegen und Empfangen); fehlt
+//             davon geht per Postfach oder Spielraum raus, kein Einsatz verlässt das Handy. Unveränderte Verbindung: ein Spiel mit ihrer
+//             Kennung läuft weiter (Spielraum, wartender Schlusszug geht raus); neue Spiele tragen die Kennung (Anlegen und Empfangen); fehlt
 //             die Zeit der Verbindung, gilt kein Altbestand als eindeutig – auch nicht, wenn er erst während des Laufs auftaucht.
+//         Nachbesserung 6: Uhrzeiten sind kein Nachweis – auch ein Spiel ohne Kennung, das nach der Uhr eindeutig nach Beginn der
+//             Verbindung begann (Geräteuhr ging beim alten Spiel vor und wurde korrigiert), endet beim Start hier, sein wartender
+//             Schlusszug geht nicht raus. Wartende Sendungen bleiben an ihre Verbindung gebunden: wechselt die Verbindung, während ein
+//             Live-Stand oder eine Zuschauen-Meldung noch wartet, geht nichts davon an die neue; bei unveränderter Verbindung gehen sie raus.
 //         B5  Spielstände mit HTML, fremder Spielart oder Kennung werden verworfen; ein echter Spielstand kommt weiter an.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdtemp } from 'node:fs/promises'; import path from 'node:path';
 import os from 'node:os'; import { execSync } from 'node:child_process';
@@ -377,17 +381,17 @@ resetRate();
   await ev(K, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await pull(M); await ev(M, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
   const sentK = await opened(K, logK);
   ok(frames.includes('open') && !sentK.some((o) => o && o.t === 'spiel') && !(await ev(M, () => Object.keys(LZG2.games()).some((k) => k === 'salt5' || k === 'sun5'))), 'nach dem Ja: Spielraum offen, die neue Verbindung bekommt trotzdem kein Spiel der früheren (weder Postfach noch Spielraum)');
-  /* ältere Versionen ließen Spiele einer früheren Verbindung laufen: Beim Start enden die, die vor der bestehenden Verbindung begannen.
-     Nachbesserung 5: Ein Spiel ohne Kennung läuft nur weiter, wenn es eindeutig danach begann (mindestens 10 Minuten nach Beginn der
-     Verbindung) – darum beginnt die Verbindung hier vor zwei Stunden und das laufende Spiel eine Stunde danach. */
-  const since = Date.now() - 72e5;
+  /* ältere Versionen ließen Spiele einer früheren Verbindung laufen: Beim Start enden sie hier. Nachbesserung 6: Ein Spiel ohne Kennung
+     endet immer (Uhrzeiten sind kein Nachweis; Nachbesserung 5 hatte eindeutig spätere noch übernommen) – das laufende Spiel der
+     bestehenden Verbindung trägt darum ihre Kennung, wie jedes Spiel, das diese Version anlegt. */
+  const since = Date.now() - 72e5, pairK = (await state(K)).partner.pair;
   await ev(K, (a) => { const gs = LZG2.games(); LZ.S.partner.since = new Date(a.since).toISOString();
     gs.sleg5 = { id: 'sleg5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 3, prize: 'Aus älterer Version', created: a.since - 864e5, updated: a.since - 864e5, st: a.st[0], annc: 1 };
-    gs.snow5 = { id: 'snow5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: '', created: a.since + 36e5, updated: Date.now(), st: a.st[1], annc: 1 };
-    LZ.save(); }, { since, st: [wuerfel([6, 6, 5, 4, 3]), wuerfel([2, 3, 4, 5, 6])] });
+    gs.snow5 = { id: 'snow5', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'b', n: 2, prize: '', created: a.since + 36e5, updated: Date.now(), st: a.st[1], annc: 1, pair: a.pair };
+    LZ.save(); }, { since, pair: pairK, st: [wuerfel([6, 6, 5, 4, 3]), wuerfel([2, 3, 4, 5, 6])] });
   await K.page.reload(); await K.page.waitForFunction(() => window.LZP && window.LZG2, null, { timeout: 15000 }); await sleep(800);
   const gk2 = await ev(K, () => LZG2.games());
-  ok(gk2.sleg5.ab && gk2.sleg5.turn === 'done' && !gk2.snow5.ab && gk2.snow5.turn === 'b', 'Neustart: Spiel von vor der Verbindung endet hier, Spiel der bestehenden Verbindung läuft weiter');
+  ok(gk2.sleg5.ab && gk2.sleg5.turn === 'done' && !gk2.snow5.ab && gk2.snow5.turn === 'b', 'Neustart: Spiel aus älterer Version (ohne Kennung) endet hier, Spiel mit der Kennung der bestehenden Verbindung läuft weiter');
   await ev(K, () => window.LZEZ && LZEZ.probe()); await sleep(2000); await ev(M, () => window.LZEZ && LZEZ.probe()); await sleep(1500);
   const gm = await ev(M, () => LZG2.games());
   ok(!!gm.snow5 && !gm.sleg5, '… M stellt nur das Spiel der bestehenden Verbindung aus dem Spielraum her (Spielraum funktioniert)');
@@ -399,7 +403,8 @@ resetRate();
    vor der bestehenden Verbindung begannen: Ein Spiel aus diesen 10 Minuten kam samt Einsatz in den Spielraum, ein beendetes Spiel mit
    wartendem Schlusszug ging per Postfach raus – an eine womöglich neue Verbindung. Jetzt gehört ein Spiel ohne Kennung nur zur bestehenden
    Verbindung, wenn es eindeutig danach begann (Beginn und letzte Änderung mindestens 10 Minuten nach partner.since); alles andere endet
-   hier, ohne dass etwas gesendet wird, der Verlauf bleibt. */
+   hier, ohne dass etwas gesendet wird, der Verlauf bleibt. Nachbesserung 6 (Zweitprüfung Runde 6): Uhrzeiten sind kein Nachweis – jedes
+   Spiel ohne Kennung mit offenem Stand oder wartendem Zug endet beim Start; weiter läuft nur, was die Kennung der Verbindung trägt. */
 resetRate();
 {
   const wuerfel = (d) => ({ card: { a: {}, b: {} }, dice: d, held: [false, false, false, false, false], rolls: 0 });
@@ -415,7 +420,13 @@ resetRate();
     mk('ffremd', Date.now() - 30 * a.M, { pair: 'Fremde-Verbindung' });
     mk('fjetzt', a.since + 60 * a.M, { updated: Date.now() - 5 * a.M });
     mk('fjetztS', a.since + 70 * a.M, { turn: 'done', winner: 'a', finished: true, unsent: true, n: 4, updated: Date.now() - 4 * a.M });
-    LZ.save(); }, { since, M: MIN, st: wuerfel([6, 6, 5, 4, 3]) });
+    /* Nachbesserung 6: Die Geräteuhr ging beim Spiel einer früheren Verbindung vor und wurde danach korrigiert – das Spiel sieht 15 Minuten
+       jünger aus als die bestehende Verbindung (Beispiel der Zweitprüfung Runde 6) */
+    mk('fuhr', a.since + 15 * a.M, { updated: a.since + 17 * a.M });
+    /* Spiele dieser Version tragen die Kennung der Verbindung */
+    mk('gjetzt', a.since + 60 * a.M, { updated: Date.now() - 5 * a.M, pair: a.pr });
+    mk('gjetztS', a.since + 70 * a.M, { turn: 'done', winner: 'a', finished: true, unsent: true, n: 4, updated: Date.now() - 4 * a.M, pair: a.pr });
+    LZ.save(); }, { since, M: MIN, pr: pairR, st: wuerfel([6, 6, 5, 4, 3]) });
   const logR = sentLog(R);
   await R.page.reload(); await R.page.waitForFunction(() => window.LZP && window.LZG2, null, { timeout: 15000 }); await sleep(800);
   await ev(R, () => window.dispatchEvent(new Event('online'))); await sleep(1500);
@@ -430,10 +441,13 @@ resetRate();
   ok(ended(gr.fnach5) && out('fnach5'), 'Spiel 5 Minuten nach Beginn der Verbindung (nicht eindeutig): endet hier, nichts gesendet');
   ok(!!gr.fschluss && !gr.fschluss.unsent && gr.fschluss.winner === 'a' && out('fschluss'), 'beendetes Spiel einer früheren Verbindung mit wartendem Schlusszug: Zug verworfen, Ergebnis bleibt, nichts gesendet (vorher per Postfach)');
   ok(ended(gr.ffremd) && out('ffremd'), 'Spiel mit der Kennung einer anderen Verbindung: endet hier, nichts gesendet');
-  ok(!sent.some((o) => /Einsatz f(vor|ohne|nach|schluss|fremd)/.test(JSON.stringify(o))), 'kein Einsatz dieser Spiele hat das Handy verlassen');
-  ok(!!gr.fjetzt && !gr.fjetzt.ab && gr.fjetzt.turn === 'b' && gr.fjetzt.pair === pairR, 'unveränderte Verbindung: Spiel, das eindeutig danach begann, bekommt die Kennung und läuft weiter');
-  ok(!!gs6.fjetzt && gs6.fjetzt.pair === pairS && !gs6.fjetzt.ab, '… S stellt es aus dem Spielraum her (Spielraum funktioniert), mit der Kennung der Verbindung');
-  ok(!!gr.fjetztS && !gr.fjetztS.unsent && gr.fjetztS.pair === pairR && sent.some((o) => o && o.t === 'spiel' && o.id === 'fjetztS' && o.turn === 'done'), '… wartender Schlusszug eines Spiels dieser Verbindung geht raus (Nachsenden nach Funkloch bleibt)');
+  ok(ended(gr.fjetzt) && out('fjetzt'), 'Nachbesserung 6: Spiel ohne Kennung, das nach der Uhr eindeutig nach der Verbindung begann: endet hier, nichts gesendet (vorher übernommen)');
+  ok(!!gr.fjetztS && !gr.fjetztS.unsent && gr.fjetztS.winner === 'a' && out('fjetztS'), '… sein wartender Schlusszug geht nicht raus, das Ergebnis bleibt (vorher per Postfach)');
+  ok(ended(gr.fuhr) && out('fuhr'), '… Uhr korrigiert (Spiel einer früheren Verbindung sieht 15 Minuten jünger aus als die bestehende): endet hier, nichts gesendet (vorher übernommen)');
+  ok(!sent.some((o) => /Einsatz f(vor|ohne|nach|schluss|fremd|jetzt|uhr)/.test(JSON.stringify(o))), 'kein Einsatz dieser Spiele hat das Handy verlassen');
+  ok(!!gr.gjetzt && !gr.gjetzt.ab && gr.gjetzt.turn === 'b' && gr.gjetzt.pair === pairR, 'unveränderte Verbindung: Spiel mit ihrer Kennung läuft weiter');
+  ok(!!gs6.gjetzt && gs6.gjetzt.pair === pairS && !gs6.gjetzt.ab, '… S stellt es aus dem Spielraum her (Spielraum funktioniert), mit der Kennung der Verbindung');
+  ok(!!gr.gjetztS && !gr.gjetztS.unsent && gr.gjetztS.pair === pairR && sent.some((o) => o && o.t === 'spiel' && o.id === 'gjetztS' && o.turn === 'done'), '… wartender Schlusszug eines Spiels dieser Verbindung geht raus (Nachsenden nach Funkloch bleibt)');
   /* ein Zug zu einem Spiel einer anderen Verbindung ändert hier nichts */
   await ev(Sq, (st) => LZP.send({ t: 'spiel', k: 'wuerfel', id: 'ffremd', n: 500, st, turn: 'a', prize: '', winner: null, op: 'move', by: 'b' }), wuerfel([1, 2, 3, 4, 5])); await sleep(500); await pull(R);
   ok((await ev(R, () => LZG2.games().ffremd.n)) === 2, 'Zug zu einem Spiel einer anderen Verbindung wird nicht übernommen');
@@ -455,6 +469,73 @@ resetRate();
   ok(ended(gr2.fzeit) && !sent2.some((o) => o && o.id === 'fzeit') && !gs7.fzeit, 'Verbindung ohne Zeitangabe: Spiel ohne Kennung endet beim Start, nichts gesendet');
   ok(!!gr2.flauf && !gr2.flauf.unsent && !sent2.some((o) => o && o.id === 'flauf') && !gs7.flauf, '… auch ein erst während des Laufs auftauchender Altbestand mit wartendem Zug geht nicht raus');
   for (const X of [R, Sq]) await X.ctx.close().catch(() => {});
+}
+
+/* ---------- Nachbesserung 6 (Zweitprüfung Runde 6): wartende Sendungen bleiben an ihre Verbindung gebunden ----------
+   Live-Stände (Wurf, gehaltener Würfel) und Zuschauen-Meldungen gehen nacheinander raus: einer ist unterwegs, der nächste wartet. Vorher
+   prüfte die App die Verbindung nur beim Einreihen – wechselte sie, bevor ein wartender Stand an der Reihe war, ging er an die neue.
+   Nachgestellt im Handy: Eine Sendung ist unterwegs und ihre Antwort bleibt aus (langsames Netz), dahinter warten weitere; währenddessen
+   trennt R und koppelt sich neu, dann kommt die Antwort. Der Mitschnitt reicht nur Sendungen an die erste Verbindung an den Dienst weiter –
+   die neue bekommt auch mit der alten Fassung nichts, der Mitschnitt zeigt nur, was die App senden wollte. */
+resetRate();
+{
+  const R = await phone('R7', 'localhost', { sender: 'Ria', receiver: 'Sam' }), Sq = await phone('S7', '127.0.0.1', { sender: 'Sam', receiver: 'Ria' });
+  await pairUp(R, Sq);
+  const pairR = (await state(R)).partner.pair;
+  ok(!!pairR && !(await state(R)).partner.check && !(await state(Sq)).partner.check, 'R und S gekoppelt, beide bestätigt');
+  /* laufendes Würfelspiel dieser Verbindung: R ist dran und hat einmal gewürfelt */
+  await ev(R, (pr) => { const t = Date.now();
+    LZG2.games().wq6 = { id: 'wq6', kind: 'wuerfel', mode: 'relay', mine: true, me: 'a', turn: 'a', n: 2, prize: '', created: t - 6e4, updated: t - 3e4, pair: pr, annc: 1,
+      st: { card: { a: {}, b: {} }, dice: [2, 3, 4, 5, 6], held: [false, false, false, false, false], rolls: 1 } };
+    LZ.save(); LZG2.open('wq6'); }, pairR);
+  await sleep(1500);
+  ok(await ev(R, () => document.querySelectorAll('#g2Screen .d3[data-d]:not([disabled])').length) === 5, 'Würfelspiel offen, R kann Würfel halten');
+  /* Mitschnitt jeder Spiel-Sendung mit der Kennung, die beim Aufruf gilt; die Sendung beginnt sofort, ihre Antwort lässt sich anhalten;
+     ohne Echtzeit (Postfach-Weg) */
+  await ev(R, (real) => {
+    window.__rec = []; window.__rel = []; window.__hold = false; window.__orig = LZP.send; window.__pe = LZEZ.partnerOnline;
+    LZP.send = async (o) => { const pr = (LZ.S.partner || {}).pair;
+      if (o && o.t === 'spiel') window.__rec.push({ op: o.op, ev: o.ev || '', id: o.id, pair: pr });
+      if (pr !== real) return {};
+      const r = window.__orig(o); r.catch(() => {});
+      if (window.__hold) await new Promise((res) => window.__rel.push(res));
+      return r; };
+    LZEZ.partnerOnline = () => false;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis || 'visible' });
+  }, pairR);
+  /* Würfel halten (Live-Stand unterwegs, angehalten), zweiten Würfel halten (wartet), App kurz in den Hintergrund (Abmeldung unterwegs,
+     angehalten) und zurück (Zuschauen-Meldung wartet) */
+  const queue = () => ev(R, async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__rec = []; LZG2.games().wq6.watchUntil = Date.now() + 6e4; window.__hold = true;
+    document.querySelector('#g2Screen .d3[data-d="0"]').click(); await w(150);
+    document.querySelector('#g2Screen .d3[data-d="1"]').click(); await w(150);
+    window.__vis = 'hidden'; document.dispatchEvent(new Event('visibilitychange')); await w(150);
+    window.__vis = 'visible'; document.dispatchEvent(new Event('visibilitychange')); await w(150);
+    return window.__rec.filter((x) => x.id === 'wq6').map((x) => x.op + (x.ev ? ':' + x.ev : '')).join(',');
+  });
+  const release = async () => { await ev(R, () => { window.__hold = false; window.__rel.splice(0).forEach((r) => r()); }); await sleep(1500);
+    return ev(R, () => window.__rec.filter((x) => x.id === 'wq6')); };
+  const opsOf = (rs) => rs.map((x) => x.op + (x.ev ? ':' + x.ev : '')).join(',');
+  /* Gegenprobe: Verbindung unverändert – die wartenden Sendungen gehen raus */
+  let pre = await queue();
+  ok(pre === 'live:hold,unwatch', 'angehalten: ein Live-Stand und die Abmeldung unterwegs, zweiter Live-Stand und Zuschauen-Meldung warten (' + pre + ')');
+  let rec = await release();
+  ok(rec.length === 4 && rec.slice(2).map((x) => x.op).sort().join(',') === 'live,watch' && rec.every((x) => x.pair === pairR), 'unveränderte Verbindung: wartender Live-Stand und Zuschauen-Meldung gehen raus (' + opsOf(rec) + ')');
+  /* Die Verbindung wechselt, während beides wartet: R trennt, koppelt sich mit T, beide bestätigen – erst dann kommt die Antwort */
+  pre = await queue();
+  ok(pre === 'live:hold,unwatch', 'zweiter Durchgang: wieder ein Live-Stand und die Abmeldung unterwegs (' + pre + ')');
+  await ev(R, () => LZP.leavePair()); await sleep(800);
+  const T = await phone('T7', '127.0.0.1', { sender: 'Tom', receiver: 'Ria' });
+  await pairUp(R, T);
+  const pairRT = (await state(R)).partner && (await state(R)).partner.pair;
+  ok(!!pairRT && pairRT !== pairR && !(await state(R)).partner.check && !(await state(T)).partner.check && (await ev(R, () => window.__rel.length)) >= 2, 'neue Verbindung R ↔ T, beide bestätigt – die Antworten stehen noch aus');
+  rec = await release();
+  const fremd = rec.filter((x) => x.pair !== pairR);
+  ok(fremd.length === 0, 'Verbindung gewechselt, während Live-Stand und Zuschauen-Meldung warteten: nichts davon geht an die neue (' + (opsOf(fremd) || 'nichts') + ')');
+  await ev(R, () => { LZP.send = window.__orig; LZEZ.partnerOnline = window.__pe; delete document.visibilityState; window.__vis = ''; });
+  ok(await ev(R, () => document.visibilityState === 'visible' && LZP.send !== undefined && !window.__rel.length), 'Testhilfen zurückgenommen');
+  for (const X of [R, Sq, T]) await X.ctx.close().catch(() => {});
 }
 
 /* ---------- Mischpaar: neue App verschickt den Code, alte App öffnet ihn → Dienst verlangt das Update ---------- */
