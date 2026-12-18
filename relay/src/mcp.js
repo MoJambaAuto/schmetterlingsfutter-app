@@ -1,5 +1,5 @@
 /* Schmetterlingsfutter – MCP-Zugang für ChatGPT und Claude (und andere KI-Assistenten), seit 29.11.2026.
-   Nur lesen, keine Anmeldung, keine Nutzerdaten, keine Datenbank: Die Werkzeuge geben nur öffentliche Inhalte aus,
+   Nur lesen, keine Anmeldung, keine Datenbank, Anfrageinhalte werden nicht gespeichert: Die Werkzeuge geben nur öffentliche Inhalte aus,
    die ohnehin auf schmetterlingsfutter.de bzw. im Tagesfeed der App stehen.
    Protokoll: Model Context Protocol, „Streamable HTTP“ ohne Sitzung (jede POST-Anfrage für sich, Antwort als JSON).
    Adresse: https://schmetterlingsfutter-relay.mojamba-automation.workers.dev/mcp (ChatGPT-App)
@@ -52,6 +52,27 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
   }
 ];
+
+/* 18.12.2026: Eingaben nach dem Schema prüfen (Anthropic-Prüfliste: „Validate inputs and return actionable error messages
+   rather than silently accepting invalid data“). Fehler gehen als Werkzeugfehler (isError) zurück, damit der Assistent
+   sie sieht und den Aufruf korrigieren kann (MCP SEP-1303); ein unbekanntes Werkzeug bleibt ein Protokollfehler. */
+const kurz = (x, n = 40) => { const t = typeof x === 'string' ? x : JSON.stringify(x); return t === undefined ? String(x) : (t.length > n ? t.slice(0, n) + '…' : t); };
+export function eingabeFehler(tool, args) {
+  if (args === undefined || args === null) return null;
+  if (typeof args !== 'object' || Array.isArray(args)) return `Ungültige Eingabe für ${tool.name}: arguments muss ein Objekt sein.`;
+  const props = tool.inputSchema.properties || {};
+  const erlaubt = Object.keys(props);
+  for (const [k, v] of Object.entries(args)) {
+    if (!erlaubt.includes(k)) {
+      return `Unbekanntes Feld „${kurz(k)}“ für ${tool.name}. ` +
+        (erlaubt.length ? `Erlaubt: ${erlaubt.map((e) => `${e} (${props[e].type})`).join(', ')}.` : 'Dieses Werkzeug braucht keine Eingabe.');
+    }
+    if (props[k].type === 'boolean' && typeof v !== 'boolean') {
+      return `Ungültiger Wert für ${k} bei ${tool.name}: erwartet true oder false ohne Anführungszeichen, erhalten ${kurz(v)}.`;
+    }
+  }
+  return null;
+}
 
 const heuteBerlin = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const tagNr = (d) => Math.floor(Date.parse(d + 'T00:00:00Z') / 86400000);
@@ -118,7 +139,10 @@ async function eine(m, fetcher, quelle) {
     case 'ping': return { jsonrpc: '2.0', id: m.id, result: {} };
     case 'tools/list': return { jsonrpc: '2.0', id: m.id, result: { tools: TOOLS } };
     case 'tools/call': {
-      if (!TOOLS.some((t) => t.name === p.name)) return fehler(m.id, -32602, `Unknown tool. Available: ${TOOLS.map((t) => t.name).join(', ')}`);
+      const tool = TOOLS.find((t) => t.name === p.name);
+      if (!tool) return fehler(m.id, -32602, `Unknown tool. Available: ${TOOLS.map((t) => t.name).join(', ')}`);
+      const ungueltig = eingabeFehler(tool, p.arguments);
+      if (ungueltig) return { jsonrpc: '2.0', id: m.id, result: { ...text(ungueltig), isError: true } };
       try { return { jsonrpc: '2.0', id: m.id, result: await werkzeug(p.name, p.arguments || {}, fetcher, undefined, quelle) }; }
       catch (e) { return { jsonrpc: '2.0', id: m.id, result: { ...text('Inhalt gerade nicht abrufbar. Bitte später erneut versuchen.'), isError: true } }; }
     }

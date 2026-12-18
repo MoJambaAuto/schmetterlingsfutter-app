@@ -42,4 +42,20 @@ ok(/utm_source=chatgpt&/.test(r.result.content[0].text) && !/<b>/.test(r.result.
 ok(Array.isArray(r) && /utm_source=claude&/.test(r[0].result.content[0].text), 'Stapel-Anfrage mit quelle=claude');
 [s, r] = await rufe({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'gibtsnicht' } }, 'claude');
 ok(r.error && /paarfrage_heute, spielidee, fund_des_tages/.test(r.error.message), 'unbekanntes Werkzeug nennt die vorhandenen');
+/* 18.12.2026: Eingaben werden geprüft, Fehler kommen als Werkzeugfehler mit verständlichem Text zurück */
+const werkzeugFehler = (r) => r && r.result && r.result.isError === true && !r.error ? r.result.content[0].text : '';
+[s, r] = await rufe({ jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'spielidee', arguments: { zufall: 'false' } } });
+ok(s === 200 && /zufall/.test(werkzeugFehler(r)) && /true oder false/.test(werkzeugFehler(r)), 'spielidee mit zufall als Text → Werkzeugfehler mit Hinweis');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'paarfrage_heute', arguments: { datum: '2026-12-24' } } });
+ok(/Unbekanntes Feld „datum“/.test(werkzeugFehler(r)) && /keine Eingabe/.test(werkzeugFehler(r)), 'paarfrage_heute mit fremdem Feld → Werkzeugfehler');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'spielidee', arguments: { zufall: true, farbe: 'blau' } } });
+ok(/Unbekanntes Feld „farbe“/.test(werkzeugFehler(r)) && /zufall \(boolean\)/.test(werkzeugFehler(r)), 'spielidee mit fremdem Feld → nennt das erlaubte');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 16, method: 'tools/call', params: { name: 'fund_des_tages', arguments: ['x'] } });
+ok(/muss ein Objekt sein/.test(werkzeugFehler(r)), 'arguments als Liste → Werkzeugfehler');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 17, method: 'tools/call', params: { name: 'spielidee', arguments: { zufall: false } } });
+ok(s === 200 && !r.result.isError && /Spielidee/.test(r.result.content[0].text), 'spielidee mit zufall=false → Spiel des Tages');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 18, method: 'tools/call', params: { name: 'paarfrage_heute' } });
+ok(s === 200 && !r.result.isError, 'ohne arguments → normale Antwort');
+[s, r] = await rufe({ jsonrpc: '2.0', id: 19, method: 'tools/call', params: { name: 'spielidee', arguments: { ['x'.repeat(500)]: 1 } } });
+ok(werkzeugFehler(r) !== '' && werkzeugFehler(r).length < 200, 'langes fremdes Feld → Werkzeugfehler, Text gekürzt');
 console.log(fail ? `${fail} Fehler` : 'alles ok'); process.exit(fail ? 1 : 0);
