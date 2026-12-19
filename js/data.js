@@ -229,7 +229,7 @@ window.LUZIFER_DATA = {
       { icon: "🎁", title: "Persönliches Geschenk", q: "personalisiertes Geschenk Paar" }
     ],
     valentin: [
-      { icon: "🍫", title: "Pralinen & Herzen", q: "Pralinen Valentinstag Geschenk" },
+      { icon: "🌹", title: "Rose, die bleibt", q: "Infinity Rose Geschenk" },
       { icon: "💌", title: "Liebesbrief-Set", q: "Liebesbriefe Set Geschenk Partner" },
       { icon: "🧩", title: "Paar-Spiel", q: "Spiel für Paare Fragen" }
     ],
@@ -520,7 +520,7 @@ window.LUZIFER_DATA = {
 
   /* ---- Passend dazu: Produkt-Vorschläge je Funktion (Suchbegriffe für die Amazon-Suche, Werbelinks). ---- */
   tips: {
-    kiss: [ { icon: "💄", title: "Lippenpflege-Set", q: "Lippenpflege Set Geschenk" }, { icon: "🍫", title: "Schokoküsse", q: "Schokolade Herz Geschenk" } ],
+    kiss: [ { icon: "💄", title: "Lippenpflege-Set", q: "Lippenpflege Set Geschenk" }, { icon: "💌", title: "Liebesbriefe zum Öffnen", q: "Liebesbriefe Set Geschenk Partner" } ],
     hug: [ { icon: "🧸", title: "Kuscheldecke für zwei", q: "Kuscheldecke XXL Paar" }, { icon: "🕯️", title: "Duftkerze", q: "Duftkerze Geschenk" } ],
     morning: [ { icon: "☕", title: "Partner-Tassen", q: "Tassen Set Paar" }, { icon: "🥐", title: "Frühstück ans Bett", q: "Frühstückstablett Bett" } ],
     night: [ { icon: "🌙", title: "Sternenprojektor", q: "Sternenhimmel Projektor Schlafzimmer" }, { icon: "😴", title: "Schlafmaske aus Seide", q: "Schlafmaske Seide" } ],
@@ -531,10 +531,10 @@ window.LUZIFER_DATA = {
     song: [ { icon: "🔊", title: "Kleine Box für eure Küche", q: "Bluetooth Lautsprecher klein" }, { icon: "🎵", title: "Spieluhr mit eurem Lied", q: "Spieluhr personalisiert" } ],
     time: [ { icon: "🖼️", title: "Sternenhimmel eures ersten Tages", q: "Sternenhimmel Poster personalisiert Datum" }, { icon: "📖", title: "Fotobuch eurer Zeit", q: "Fotobuch Gutschein" } ],
     milestone: [ { icon: "🥂", title: "Anstoßen", q: "Sektgläser Gravur Paar" }, { icon: "💍", title: "Schmuck mit Datum", q: "Schmuck Gravur Datum Partner" } ],
-    thanks: [ { icon: "🍫", title: "Kleines Danke", q: "Danke Geschenk klein Schokolade" }, { icon: "🌷", title: "Blumen ohne Anlass", q: "Blumenstrauß Geschenk" } ],
+    thanks: [ { icon: "🛁", title: "Kleines Danke", q: "Badekugeln Set" }, { icon: "🌷", title: "Blumen ohne Anlass", q: "Blumenstrauß Geschenk" } ],
     piek_aufmerksamkeit: [ { icon: "📝", title: "Zettel für Liebesnotizen", q: "Haftnotizen Herz Liebesbotschaft" }, { icon: "☕", title: "Lieblingsgetränk-Thermo", q: "Thermobecher Gravur" } ],
     piek_unaufgefordert: [ { icon: "🧺", title: "Etwas, das Haushalt leichter macht", q: "Haushaltshelfer Geschenk" }, { icon: "🍝", title: "Kochbuch für den Abend", q: "Kochbuch schnelle Gerichte für zwei" } ],
-    piek_dankbar: [ { icon: "🙏", title: "Dankbarkeits-Tagebuch für Paare", q: "Dankbarkeitstagebuch Paare" }, { icon: "🍫", title: "Kleines Danke", q: "Danke Geschenk klein Schokolade" } ],
+    piek_dankbar: [ { icon: "🙏", title: "Dankbarkeits-Tagebuch für Paare", q: "Dankbarkeitstagebuch Paare" }, { icon: "🛁", title: "Kleines Danke", q: "Badekugeln Set" } ],
     piek_frage: [ { icon: "🃏", title: "Fragekarten für Paare", q: "Fragekarten Paare Gespräch" }, { icon: "📔", title: "Paar-Tagebuch", q: "Paar Tagebuch Fragen" } ],
     piek_neu: [ { icon: "🎟️", title: "Erlebnisbox für zwei", q: "Erlebnisbox für zwei" }, { icon: "🗺️", title: "Rubbelkarte für Ausflüge", q: "Rubbel Landkarte Deutschland Ausflüge" } ],
     wish: [ { icon: "⭐", title: "Direkt suchen", q: "" } ],

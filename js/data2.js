@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const D = window.LUZIFER_DATA;
-  D.version = '3.75.4';
+  D.version = '3.75.5';
   /* Grundton des Klavier-Samples fürs Liebeslied-Pad (audio/pad.wav), wird beim Einbau gemessen */
   D.padBase = 525.51;
 
@@ -201,9 +201,9 @@
     klartext: [ { icon: '🃏', title: 'Gesprächskarten für Paare', q: 'Gesprächskarten Paare' }, { icon: '📖', title: 'Buch: Gewaltfreie Kommunikation', q: 'Gewaltfreie Kommunikation Buch' }, { icon: '📔', title: 'Paar-Tagebuch', q: 'Paar Tagebuch Fragen' } ],
     match_reden: [ { icon: '🃏', title: 'Gesprächskarten für Paare', q: 'Gesprächskarten Paare' }, { icon: '📖', title: 'Buch über Paar-Kommunikation', q: 'Buch Kommunikation Beziehung Paare' } ],
     checkin: [ { icon: '📔', title: 'Paar-Tagebuch für den Wochen-Rückblick', q: 'Paar Tagebuch Fragen' }, { icon: '⏳', title: 'Sanduhr für Redezeiten', q: 'Sanduhr 10 Minuten' } ],
-    peace: [ { icon: '💐', title: 'Blumen sagen es auch', q: 'Blumenstrauß Entschuldigung' }, { icon: '🍫', title: 'Versöhnungs-Schokolade', q: 'Schokolade Entschuldigung Geschenk' }, { icon: '🫖', title: 'Tee für zwei', q: 'Tee Geschenkset für zwei' } ],
+    peace: [ { icon: '💐', title: 'Blumen sagen es auch', q: 'Blumenstrauß Entschuldigung' }, { icon: '🌹', title: 'Rose, die bleibt', q: 'Infinity Rose Geschenk' }, { icon: '🛋️', title: 'Decke für zwei', q: 'Kuscheldecke XXL Paar' } ],
     zwiegespraech: [ { icon: '⏳', title: 'Sanduhr für Redezeiten', q: 'Sanduhr 10 Minuten' }, { icon: '🕯️', title: 'Kerze für ruhige Gespräche', q: 'Duftkerze Geschenk' } ],
-    vergessen: [ { icon: '🎁', title: 'Gutschein zum Sofort-Ausdrucken', q: 'Amazon Gutschein zum Drucken' }, { icon: '💐', title: 'Blumen als Wiedergutmachung', q: 'Blumenstrauß Geschenk' }, { icon: '🗓️', title: 'Familienkalender, damit es nicht wieder passiert', q: 'Familienplaner Kalender Paar' } ],
+    vergessen: [ { icon: '📅', title: 'Zwölf Dates zum Nachholen', q: 'Date Box Paare' }, { icon: '💐', title: 'Blumen als Wiedergutmachung', q: 'Blumenstrauß Geschenk' }, { icon: '🗓️', title: 'Familienkalender, damit es nicht wieder passiert', q: 'Familienplaner Kalender Paar' } ],
     jingle: [ { icon: '🔊', title: 'Kleine Box für eure Küche', q: 'Bluetooth Lautsprecher klein' }, { icon: '🎵', title: 'Spieluhr mit eurem Lied', q: 'Spieluhr personalisiert' } ],
     kritzel: [ { icon: '🖨️', title: 'Mini-Fotodrucker fürs Handy', q: 'Mini Fotodrucker Smartphone' }, { icon: '🖼️', title: 'Herz-Bilderrahmen', q: 'Bilderrahmen Herz Collage' } ],
     nfc: [ { icon: '🏷️', title: 'NFC-Sticker (NTAG215)', q: 'NFC Sticker NTAG215' }, { icon: '🔑', title: 'NFC-Schlüsselanhänger', q: 'NFC Schlüsselanhänger NTAG215' } ]
@@ -664,9 +664,9 @@
   /* ---- Mehr Auswahl bei den Werbelinks (3.17.0): zusätzliche Vorschläge je Funktion, Zeilen [Symbol, Titel, Suchbegriff].
      Die App zeigt sie reihum, damit nicht immer dasselbe verlinkt ist. ---- */
   const moreTips = {
-    kiss: [["🍓","Früchte in Schokolade","Schokofrüchte Geschenk"],["💋","Kussmund-Tasse","Tasse Kussmund"],["🌹","Rose, die bleibt","Infinity Rose Geschenk"],["🍬","Herz-Pralinen","Pralinen Herz Geschenk"]],
-    hug: [["🧦","Kuschelsocken für zwei","Kuschelsocken Paar Set"],["🔥","Wärmflasche mit Bezug","Wärmflasche Plüsch"],["☕","Heiße Schokolade","Trinkschokolade Geschenkset"],["🛋️","Kuschelkissen","Kuschelkissen groß"]],
-    morning: [["🍯","Frühstücks-Set","Frühstück Geschenkset Marmelade Honig"],["🥞","Herz-Pfannkuchen","Pancake Form Herz"],["🫖","Teekanne für zwei","Teekanne mit Stövchen"],["⏰","Lichtwecker","Lichtwecker Sonnenaufgang"]],
+    kiss: [["🌌","Sternenhimmel im Schlafzimmer","Sternenhimmel Projektor Schlafzimmer"],["💋","Kussmund-Tasse","Tasse Kussmund"],["🌹","Rose, die bleibt","Infinity Rose Geschenk"],["🛏️","Seidenkissen","Seidenkissenbezug"]],
+    hug: [["🧦","Kuschelsocken für zwei","Kuschelsocken Paar Set"],["🔥","Wärmflasche mit Bezug","Wärmflasche Plüsch"],["🧥","Decke zum Anziehen","Hoodie Decke"],["🛋️","Kuschelkissen","Kuschelkissen groß"]],
+    morning: [["🛏️","Frühstück im Bett","Frühstückstablett Bett"],["🥞","Herz-Pfannkuchen","Pancake Form Herz"],["🫖","Teekanne für zwei","Teekanne mit Stövchen"],["⏰","Lichtwecker","Lichtwecker Sonnenaufgang"]],
     night: [["🕯️","Kerzen fürs Schlafzimmer","LED Kerzen Timer"],["🧴","Kissenspray","Kissenspray Lavendel"],["📖","Gute-Nacht-Geschichten","Gute Nacht Geschichten Erwachsene"],["🛏️","Kuschelbettwäsche","Bettwäsche Flanell 200x200"]],
     message: [["🖋️","Schönes Briefpapier","Briefpapier Set mit Umschlägen"],["📮","Postkarten-Set","Postkarten Liebe Set"],["🪧","Leuchtkasten für Botschaften","Lightbox Buchstaben"],["🧲","Wörter für den Kühlschrank","Kühlschrankmagnete Wörter deutsch"]],
     reasons: [["🃏","Karten „Ich liebe dich, weil“","Ich liebe dich weil Karten"],["📸","Box für Erinnerungen","Erinnerungsbox Fotos"],["💌","Briefe für später","Briefe öffnen wenn Buch"],["🖼️","Bilderrahmen für euch zwei","Bilderrahmen Collage Paar"]],
@@ -674,9 +674,9 @@
     oracle: [["🌻","Samen für eine Blumenwiese","Blumenwiese Samen Geschenk"],["🌸","Trockenblumen-Strauß","Trockenblumen Strauß"],["🪴","Herzblatt-Pflanze","Herzblatt Pflanze"],["🔮","Orakelkarten","Orakelkarten Liebe"]],
     song: [["🎧","Kopfhörer-Splitter für zwei","Kopfhörer Splitter Klinke"],["🎤","Karaoke-Mikrofon","Karaoke Mikrofon Bluetooth"],["🪕","Kalimba","Kalimba Anfänger"],["💿","Plattenspieler","Plattenspieler"]],
     time: [["🗓️","Kalender mit euren Fotos","Fotokalender Gutschein"],["⏳","Zeitkapsel","Zeitkapsel Paar"],["📍","Karte eurer Orte","Weltkarte Pinnwand Kork"],["📷","Sofortbildkamera","Sofortbildkamera"]],
-    milestone: [["🍾","Etwas zum Anstoßen","Sekt Geschenkset"],["🕯️","Kerze mit Datum","Kerze personalisiert Jahrestag"],["🖼️","Poster „Wo alles begann“","Poster wo alles begann Karte personalisiert"],["🔑","Schlüsselanhänger für zwei","Schlüsselanhänger Paar Gravur"]],
-    thanks: [["🫖","Tee-Auswahl","Tee Geschenkset"],["🧼","Kleine Auszeit","Wellness Geschenkset klein"],["🍪","Kekse zum Verschenken","Kekse Geschenkdose"],["💐","Trockenblumen","Trockenblumen Strauß klein"]],
-    piek_aufmerksamkeit: [["🍫","Lieblingsschokolade","Schokolade Geschenk"],["🔋","Powerbank für unterwegs","Powerbank klein"],["🧣","Etwas Warmes","Schal weich"],["📓","Kleines Notizbuch","Notizbuch A6 schön"]],
+    milestone: [["🌹","Rose, die bleibt","Infinity Rose Geschenk"],["🕯️","Kerze mit Datum","Kerze personalisiert Jahrestag"],["🖼️","Poster „Wo alles begann“","Poster wo alles begann Karte personalisiert"],["🔑","Schlüsselanhänger für zwei","Schlüsselanhänger Paar Gravur"]],
+    thanks: [["💆","Kopfkrauler","Kopfkrauler"],["🧼","Kleine Auszeit","Wellness Geschenkset klein"],["🕯️","Duftkerze","Duftkerze Geschenk"],["💐","Trockenblumen","Trockenblumen Strauß klein"]],
+    piek_aufmerksamkeit: [["🔥","Wärmflasche","Wärmflasche Plüsch"],["🔋","Powerbank für unterwegs","Powerbank klein"],["🧣","Etwas Warmes","Schal weich"],["📓","Kleines Notizbuch","Notizbuch A6 schön"]],
     piek_unaufgefordert: [["🧽","Putz-Set","Putzset Geschenk"],["🥡","Vorratsdosen","Vorratsdosen Set Glas"],["🛒","Einkaufstasche zum Falten","Einkaufstasche faltbar"],["🥘","Schmortopf","Bräter Gusseisen"]],
     piek_dankbar: [["📝","Dankeskarten","Dankeskarten Set"],["🫙","Glas für schöne Momente","Glücksmomente Glas"],["📔","Tagebuch „Ein Satz am Tag“","Tagebuch ein Satz pro Tag"],["🌷","Blumen ohne Anlass","Blumenstrauß Geschenk"]],
     piek_frage: [["🎲","Erzählwürfel","Erzählwürfel Erwachsene"],["📖","Buch mit Fragen für zwei","Fragen für Paare Buch"],["🍷","Tischkarten mit Fragen","Tischgespräche Karten"],["🧠","Quiz über euch","Paar Quiz Spiel"]],
@@ -684,8 +684,8 @@
     lovemap: [["🧠","Quiz „Wie gut kennst du mich?“","Paar Quiz wie gut kennst du mich"],["📓","Notizbuch für Geschenkideen","Notizbuch klein"],["💬","Gesprächskarten","Gesprächskarten Paare"],["🗺️","Buch mit Zielen für zwei","Bucket List Buch Paare"]],
     coupon: [["✂️","Gutscheine zum Selbstgestalten","Gutschein Karten blanko"],["🎁","Geschenkbox","Geschenkbox klein mit Deckel"],["🧖","Wellness-Set","Wellness Geschenkset"],["🍽️","Dinner zu Hause","Candle Light Dinner Set"]],
     coupon_massage: [["🪨","Massagesteine","Hot Stone Massage Set"],["🧴","Massagebalsam","Massagebalsam"],["🎵","Musik dazu","Bluetooth Lautsprecher klein"],["💆","Wärmekissen für den Nacken","Nackenkissen Wärme"]],
-    coupon_fruehstueck: [["🥚","Eierbecher für zwei","Eierbecher Set 2"],["🧇","Waffeleisen","Waffeleisen Herz"],["🍊","Saftpresse","Zitruspresse"],["🍯","Frühstücks-Set","Frühstück Geschenkset Marmelade Honig"]],
-    coupon_film: [["🥤","Kino-Becher","Popcorn Becher Set"],["📽️","Mini-Beamer","Mini Beamer"],["🍫","Naschbox","Süßigkeiten Box Filmabend"],["🛋️","Sofa-Tablett","Sofatablett"]],
+    coupon_fruehstueck: [["🥚","Eierbecher für zwei","Eierbecher Set 2"],["🧇","Waffeleisen","Waffeleisen Herz"],["🍊","Saftpresse","Zitruspresse"],["🛏️","Frühstück im Bett","Frühstückstablett Bett"]],
+    coupon_film: [["🥤","Kino-Becher","Popcorn Becher Set"],["📽️","Mini-Beamer","Mini Beamer"],["🍿","Snackbox fürs Sofa","Snackbox"],["🛋️","Sofa-Tablett","Sofatablett"]],
     coupon_essen: [["🍷","Weingläser","Weingläser Set 2"],["🍝","Nudelmaschine","Nudelmaschine"],["🧂","Gewürz-Set","Gewürze Geschenkset"],["👩‍🍳","Schürzen für zwei","Schürze Paar Set"]],
     coupon_wellness: [["🕯️","Duftkerzen","Duftkerzen Set"],["🧼","Badekugeln","Badekugeln Set"],["💆","Gesichtsmasken","Gesichtsmasken Set"],["🎵","Lautsprecher fürs Bad","Bluetooth Lautsprecher wasserdicht"]],
     coupon_spaziergang: [["🧤","Handschuhe für zwei","Partnerhandschuhe"],["☂️","Großer Schirm","Regenschirm groß Paar"],["🥾","Warme Socken","Wandersocken Merino"],["🧺","Picknickdecke","Picknickdecke wasserdicht"],["🔦","Lampe für Abendrunden","Taschenlampe klein hell"]],
@@ -693,7 +693,7 @@
     coupon_ausschlafen: [["🛏️","Kuschelbettwäsche","Bettwäsche Flanell 200x200"],["🥐","Frühstückstablett","Frühstückstablett Bett"],["🌙","Verdunklungsvorhang","Verdunklungsvorhang"],["🎧","Ohrstöpsel","Ohrstöpsel Schlafen"],["☕","Thermoskanne fürs Bett","Thermoskanne 1 Liter"]],
     intim_flirt: [["🌹","Rosenblätter","Rosenblätter Deko"],["🕯️","Kerzenlicht","LED Kerzen Timer"],["🧴","Massageöl","Massageöl Paar"],["🥂","Sektgläser","Sektgläser Set 2"]],
     intim_question: [["📔","Paar-Tagebuch","Paar Tagebuch Fragen"],["🎲","Gesprächsspiel für Paare","Spiel für Paare Fragen"],["📖","Buch über Nähe","Buch Nähe Beziehung Paare"],["💬","Karten für tiefe Gespräche","Gesprächskarten Paare"]],
-    intim_date: [["🕯️","Massagekerze","Massagekerze"],["🛁","Badezusatz für zwei","Badezusatz Rosen Kerzen Set"],["🎭","Augenbinde","Augenbinde Satin"],["🥂","Etwas zum Anstoßen","Sekt Geschenkset"]],
+    intim_date: [["🕯️","Massagekerze","Massagekerze"],["🛁","Badezusatz für zwei","Badezusatz Rosen Kerzen Set"],["🎭","Augenbinde","Augenbinde Satin"],["🌌","Sternenhimmel","Sternenhimmel Projektor Schlafzimmer"]],
     intim_wish: [["🎟️","Gutscheine für Paare","Gutscheinbuch für Paare"],["🪶","Federkitzler","Federkitzler Massage"],["📖","Buch mit Ideen für zwei","Kamasutra Buch Paare"],["🕯️","Massagekerze","Massagekerze"]],
     match_bock: [["🍿","Popcornmaschine","Popcornmaschine"],["🎨","Malset für zwei","Malen nach Zahlen Paar"],["☕","Thermosbecher","Thermosbecher to go"],["🧩","Puzzle","Puzzle 1000 Teile Erwachsene"]],
     match_dates: [["🔐","Escape-Spiel für zu Hause","Escape Room Spiel Zuhause"],["🗺️","Rubbelkarte für Ausflüge","Rubbel Landkarte Deutschland Ausflüge"],["🧺","Picknickkorb","Picknickkorb für 2"],["📸","Sofortbildkamera","Sofortbildkamera"]],
@@ -709,11 +709,11 @@
   Object.keys(moreTips).forEach((k) => { const have = D.tips[k] || (D.tips[k] = []); moreTips[k].forEach((t) => { if (!have.some((h) => h.q === t[2])) have.push({ icon: t[0], title: t[1], q: t[2] }); }); });
   const moreTips2 = {
     klartext: [["🎲","Erzählwürfel","Erzählwürfel Erwachsene"],["📖","Buch mit Fragen für zwei","Fragen für Paare Buch"],["⏳","Sanduhr für Redezeiten","Sanduhr 10 Minuten"]],
-    match_reden: [["📔","Paar-Tagebuch","Paar Tagebuch Fragen"],["⏳","Sanduhr für Redezeiten","Sanduhr 10 Minuten"],["🫖","Tee für ein ruhiges Gespräch","Tee Geschenkset für zwei"],["🕯️","Kerze für den Tisch","Duftkerze Geschenk"]],
-    checkin: [["🗓️","Wochenplaner für zwei","Wochenplaner Paar"],["🫙","Glas für schöne Momente","Glücksmomente Glas"],["💬","Gesprächskarten","Gesprächskarten Paare"],["🫖","Tee für zwei","Tee Geschenkset für zwei"]],
+    match_reden: [["📔","Paar-Tagebuch","Paar Tagebuch Fragen"],["⏳","Sanduhr für Redezeiten","Sanduhr 10 Minuten"],["🛋️","Decke für die Couch","Kuscheldecke XXL Paar"],["🕯️","Kerze für den Tisch","Duftkerze Geschenk"]],
+    checkin: [["🗓️","Wochenplaner für zwei","Wochenplaner Paar"],["🫙","Glas für schöne Momente","Glücksmomente Glas"],["💬","Gesprächskarten","Gesprächskarten Paare"],["🕯️","Kerze an, Handy weg","LED Kerzen Timer"]],
     peace: [["💌","Karte „Es tut mir leid“","Karte Entschuldigung"],["🧸","Etwas zum Drücken","Kuscheltier Herz"],["🕯️","Kerze für den Abend","Duftkerze Geschenk"]],
-    zwiegespraech: [["🫖","Tee für zwei","Tee Geschenkset für zwei"],["🧣","Decke für die Couch","Kuscheldecke XXL Paar"],["💬","Gesprächskarten","Gesprächskarten Paare"],["📔","Paar-Tagebuch","Paar Tagebuch Fragen"]],
-    vergessen: [["🍫","Pralinen zur Rettung","Pralinen Geschenk"],["🎟️","Erlebnis zum Nachholen","Erlebnisgutschein für zwei"],["💌","Schöne Karte","Glückwunschkarte Set"]],
+    zwiegespraech: [["🕯️","Kerze an, Handy weg","LED Kerzen Timer"],["🧣","Decke für die Couch","Kuscheldecke XXL Paar"],["💬","Gesprächskarten","Gesprächskarten Paare"],["📔","Paar-Tagebuch","Paar Tagebuch Fragen"]],
+    vergessen: [["🌹","Rose zur Rettung","Infinity Rose Geschenk"],["🎟️","Erlebnis zum Nachholen","Erlebnisgutschein für zwei"],["💌","Schöne Karte","Glückwunschkarte Set"]],
     jingle: [["🎤","Karaoke-Mikrofon","Karaoke Mikrofon Bluetooth"],["🎧","Kopfhörer-Splitter für zwei","Kopfhörer Splitter Klinke"],["🪕","Kalimba","Kalimba Anfänger"],["💿","Plattenspieler","Plattenspieler"]],
     kritzel: [["🖍️","Stifte, die Spaß machen","Fineliner Set bunt"],["🧲","Magnetleiste für Bilder","Fotoseil Magnete"],["📒","Skizzenbuch","Skizzenbuch A5"],["🖼️","Rahmen zum Wechseln","Bilderrahmen zum Aufklappen"]],
     nfc: [["🏷️","NFC-Karten","NFC Karten NTAG215"],["🧲","NFC-Magnete für den Kühlschrank","NFC Tag Magnet"],["🪙","NFC-Münzen","NFC Münze NTAG215"],["📿","NFC-Armband","NFC Armband NTAG215"]]
@@ -727,8 +727,6 @@
   /* 19.12.2026 Keepa-Prüfung: Trinkschokolade (ausverkauft, Lebensmittel 1 %) entfernt -> Suche; Tassen Set Paar und lustiges Geschenk Paar (ausverkauft) ersetzt durch lieferbare Bestseller. */
   D.asin = {
     "Lippenpflege Set Geschenk": 'B0GQ44B2L4',
-    "Schokolade Herz Geschenk": 'B095DR16SB',
-    "Schokofrüchte Geschenk": 'B096RFYWLH',
     "Tasse Kussmund": 'B0DCSNZLX9',
     "Infinity Rose Geschenk": 'B0D129W8B5',
     "Kuscheldecke XXL Paar": 'B07DC4ZS8W',
@@ -736,7 +734,6 @@
     "Wärmflasche Plüsch": 'B09FJSR5QF',
     "Tassen Set Paar": 'B072MHM7JK',
     "Frühstückstablett Bett": 'B00KYMJLJK',
-    "Frühstück Geschenkset Marmelade Honig": 'B0H75NG9NG',
     "Pancake Form Herz": 'B0055K771U',
     "Teekanne mit Stövchen": 'B07S18CF82',
     "Lichtwecker Sonnenaufgang": 'B0C5M5C8NG',
@@ -760,6 +757,45 @@
     "Gutscheinbuch für Paare": 'B0DM9JWV7J',
     "Spiel für Paare Fragen": 'B0CYTH3Y2S',
     "Date Würfel Paare": 'B0GRWP3XPX',
-    "lustiges Geschenk Paar": 'B0GDPK71RQ'
+    "lustiges Geschenk Paar": 'B0GDPK71RQ',
+    /* 19.12.2026 22:30 (Mo „Nächsten Hebel auch umsetzen“): Suchvorschläge auf geprüfte Bestseller abgebildet, Lebensmittel (1 %) und Amazon-Gutschein (0 %) ersetzt */
+    "Seidenkissenbezug": 'B0B45SFRGG',
+    "Hoodie Decke": 'B093PHTM2N',
+    "Kopfkrauler": 'B0BSTDDPGJ',
+    "Badekugeln Set": 'B09TRKPCT1',
+    "Snackbox": 'B0DDLH865P',
+    "Date Box Paare": 'B0DQM4JX9P',
+    "Erlebnisbox für zwei": 'B0DQM4JX9P',
+    "Kuscheldecke XXL": 'B07DC4ZS8W',
+    "Kuscheldecke Paar Geschenk": 'B07DC4ZS8W',
+    "Bluetooth Lautsprecher klein": 'B0GPPRPRM5',
+    "Bluetooth Lautsprecher": 'B0GPPRPRM5',
+    "Bluetooth Lautsprecher wasserdicht": 'B0GPPRPRM5',
+    "Sternenprojektor": 'B0DCYV6CD2',
+    "Escape Room Spiel Zuhause": 'B09GR85FG9',
+    "Exit Spiel": 'B09GR85FG9',
+    "Gesprächskarten Paare": 'B0CYTH3Y2S',
+    "Fragekarten Paare Gespräch": 'B0CYTH3Y2S',
+    "Paar Spiel Kennenlernen Fragen": 'B0CYTH3Y2S',
+    "Tischgespräche Karten": 'B0CYTH3Y2S',
+    "Fragen für Paare Buch": 'B0F43WWWLS',
+    "Fragen an meinen Partner Buch": 'B0F43WWWLS',
+    "Sternenhimmel Poster personalisiert Datum": 'B0DT9LBG5M',
+    "Bilderrahmen Herz Collage": 'B07BY4L1WG',
+    "Fotoalbum zum Selbstgestalten": 'B08DR1N2F5',
+    "Duftkerzen Set": 'B0F3FXYVLP',
+    "Massageöl Paar": 'B0FLNVDL81',
+    "Wellness Set Paar Massageöl Kerzen": 'B0HHN5815F',
+    "Wellness Geschenkset": 'B0HHN5815F',
+    "Wellness Geschenkset klein": 'B0HHN5815F',
+    "Spiel für 2 Personen": 'B0CSPMT47X',
+    "Kooperatives Spiel 2 Personen": 'B0CSPMT47X',
+    "Koop Spiel für zwei": 'B0CSPMT47X',
+    "Kartenspiel für 2": 'B0HG4BK6RZ',
+    "Schlüsselanhänger Paar Gravur": 'B0DHPJS4W9',
+    "Schmuck Gravur personalisiert Partner": 'B0FFGVKSDT',
+    "Schmuck Gravur Datum Partner": 'B0FFGVKSDT',
+    "personalisiertes Geschenk Paar": 'B088FZRTCG',
+    "Blumenwiese Samen Geschenk": 'B0GQHRNHM4'
   };
 })();
