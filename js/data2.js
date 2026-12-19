@@ -724,6 +724,7 @@
   D.decks.forEach((deck) => { const m = moreCardTips[deck.id]; if (!m) return; deck.items.forEach((it) => { if (it.tip && m[it.id]) it.tip = [].concat(it.tip, m[it.id]); }); });
   /* 3.59.0: Geprüfte Amazon-Produktnummern (ASIN) – Suchbegriff → Produktseite. Jede Nummer am 28.11.2026 auf amazon.de geprüft (Seite lädt, Titel passt, „In den Einkaufswagen“ möglich).
      Ohne Eintrag bleibt der Vorschlag eine Amazon-Suche. Nie raten: neue Nummer erst an der Produktseite prüfen. */
+  /* 19.12.2026 Keepa-Prüfung: Trinkschokolade (ausverkauft, Lebensmittel 1 %) entfernt -> Suche; Tassen Set Paar und lustiges Geschenk Paar (ausverkauft) ersetzt durch lieferbare Bestseller. */
   D.asin = {
     "Lippenpflege Set Geschenk": 'B0GQ44B2L4',
     "Schokolade Herz Geschenk": 'B095DR16SB',
@@ -733,8 +734,7 @@
     "Kuscheldecke XXL Paar": 'B07DC4ZS8W',
     "Duftkerze Geschenk": 'B0F3FXYVLP',
     "Wärmflasche Plüsch": 'B09FJSR5QF',
-    "Trinkschokolade Geschenkset": 'B087X1X8VD',
-    "Tassen Set Paar": 'B0CYCHS46D',
+    "Tassen Set Paar": 'B072MHM7JK',
     "Frühstückstablett Bett": 'B00KYMJLJK',
     "Frühstück Geschenkset Marmelade Honig": 'B0H75NG9NG',
     "Pancake Form Herz": 'B0055K771U',
@@ -760,6 +760,6 @@
     "Gutscheinbuch für Paare": 'B0DM9JWV7J',
     "Spiel für Paare Fragen": 'B0CYTH3Y2S',
     "Date Würfel Paare": 'B0GRWP3XPX',
-    "lustiges Geschenk Paar": 'B0DLSZFGZ4'
+    "lustiges Geschenk Paar": 'B0GDPK71RQ'
   };
 })();
