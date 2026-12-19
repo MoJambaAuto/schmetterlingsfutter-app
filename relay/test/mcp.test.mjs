@@ -17,6 +17,7 @@ ok(s === 200 && r.result.protocolVersion === '2025-06-18' && r.result.capabiliti
 ok(s === 202 && r === null, 'Notiz → 202 ohne Inhalt');
 [s, r] = await rufe({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
 ok(s === 200 && r.result.tools.length === 3 && r.result.tools.every((t) => t.annotations.readOnlyHint), 'tools/list: 3 Werkzeuge, alle nur lesend');
+ok(r.result.tools.every((t) => t.title && t.annotations.title === t.title), 'tools/list: Titel auch in annotations.title (Anthropic-Verzeichnis)');
 for (const name of ['paarfrage_heute', 'spielidee', 'fund_des_tages']) {
   [s, r] = await rufe({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: {} } });
   const t = r.result && r.result.content && r.result.content[0].text;

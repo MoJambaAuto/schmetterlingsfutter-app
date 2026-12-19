@@ -29,27 +29,28 @@ const SPIELE = [
   { t: 'Schnitzeljagd', s: 'Eine kleine Überraschung verstecken und mit Hinweisen zum Suchen schicken.' }
 ];
 
+/* 19.12.2026: Titel zusätzlich in annotations.title – das Anthropic-Verzeichnis verlangt ihn dort (Portal: „Missing title annotation“). */
 const TOOLS = [
   {
     name: 'paarfrage_heute',
     title: 'Paarfrage des Tages',
     description: 'Gibt die heutige Gesprächsfrage für Paare aus der App Schmetterlingsfutter zurück (eine Frage pro Tag, für beide Partner gleich). Nutzen, wenn jemand eine Frage für ein Gespräch mit dem Partner oder der Partnerin sucht.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true }
+    annotations: { title: 'Paarfrage des Tages', readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true }
   },
   {
     name: 'spielidee',
     title: 'Spielidee für zwei',
     description: 'Schlägt ein Spiel für Paare aus der App Schmetterlingsfutter vor (an einem Handy oder mit zwei gekoppelten Handys spielbar). Ohne Eingabe: das Spiel des Tages. Mit zufall=true: ein beliebiges.',
     inputSchema: { type: 'object', properties: { zufall: { type: 'boolean', description: 'true = zufälliges Spiel statt Spiel des Tages' } }, additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: false }
+    annotations: { title: 'Spielidee für zwei', readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: false }
   },
   {
     name: 'fund_des_tages',
     title: 'Papillons Fund des Tages',
     description: 'Gibt den neuesten „Fund des Tages“ von schmetterlingsfutter.de zurück: ein kurioses, witziges Geschenk (z. B. zum Wichteln) mit Beschreibung und Link zur Fund-Seite auf schmetterlingsfutter.de (dort führt ein Amazon-Partnerlink zum Produkt).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
+    annotations: { title: 'Papillons Fund des Tages', readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true }
   }
 ];
 
