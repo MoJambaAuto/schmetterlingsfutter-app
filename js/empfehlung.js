@@ -28,7 +28,9 @@
     { id: 'jochen-schweizer', cat: 'erlebnis', icon: '🎈', name: 'Jochen Schweizer', text: 'Erlebnisse und Gutscheine für zwei – vom Dinner bis zum Ballonflug', url: '' },
     { id: 'js-arena', cat: 'erlebnis', icon: '🪂', name: 'Jochen Schweizer Arena', text: 'Indoor-Fallschirmspringen, Surfen und Erlebnis-Gutscheine – in Taufkirchen bei München', url: 'https://t.adcell.com/p/click?promoId=612128&slotId=121138&param0=https%3A%2F%2Fwww.jochen-schweizer-arena.de%2F', addedAt: '2026-11-13' },
     { id: 'mydays', cat: 'erlebnis', icon: '✨', name: 'mydays', text: 'Erlebnisgeschenke und Kurzurlaube für Paare', url: '' },
-    { id: 'blume-ideal', cat: 'blumen', icon: '🌹', name: 'Blume Ideal', text: 'Blumensträuße vom Floristen, mit Wunschtermin und 7 Tage Frischegarantie', url: 'https://t.adcell.com/p/click?promoId=148661&slotId=121138', addedAt: '2026-11-27' },
+    /* 3.76.1 (Mo 20.12.2026 „Amazon-Link nehmen“): Blume Ideal hat die Partnerschaft bei ADCELL gekündigt (Bitte um neue Freischaltung läuft).
+       Bis Blume Ideal, Fleurop oder Bloomy Days zusagt, führt der Blumen-Eintrag zur Amazon-Suche (q, über LZP.amazonUrl – in der Play-App über die Website). */
+    { id: 'amazon-blumen', cat: 'blumen', icon: '🌹', name: 'Blumensträuße bei Amazon', text: 'Frische Sträuße und Rosen mit Lieferung nach Hause', q: 'Blumenstrauß frisch Lieferung', url: 'https://www.amazon.de/s?k=Blumenstrau%C3%9F+frisch+Lieferung&tag=schmetterlingsfutter-21', addedAt: '2026-12-20' },
     { id: 'mondesire', cat: 'geschenke', icon: '🖼️', name: 'monDesire', text: 'Persönliche Poster, Acrylglasbilder und Deko mit euren Fotos', url: 'https://t.adcell.com/p/click?promoId=367504&slotId=121138', addedAt: '2026-11-27' },
     { id: 'myhappymoments', cat: 'geschenke', icon: '🎨', name: 'MyHappyMoments', text: 'Aus euren Fotos werden KI-Kunstportraits auf Postern, Tassen und Kissen', url: 'https://www.awin1.com/cread.php?awinmid=27221&awinaffid=3152437&clickref=sf-empfehlung&ued=https%3A%2F%2Fmyhappymoments.de%2F', addedAt: '2026-11-29' },
     { id: 'geschenkdiamant', cat: 'geschenke', icon: '💎', name: 'Geschenkdiamant', text: 'Ein echter, zertifizierter Diamant mit eurer persönlichen Botschaft – handgefertigt in Pforzheim', url: 'https://t.adcell.com/p/click?promoId=299432&slotId=121138&param0=https%3A%2F%2Fgeschenkdiamant.de%2F', addedAt: '2026-11-29' },
@@ -90,7 +92,7 @@
     html += '<div class="row" style="margin-top:14px"><button class="pill-btn ghost" data-cancel>Schließen</button></div>';
     L.openSheet(html, (sh) => {
       sh.querySelector('[data-cancel]').onclick = L.closeSheet;
-      sh.querySelectorAll('.reco').forEach((b) => b.onclick = () => { const e = LINKS.find((x) => x.id === b.dataset.id); if (!e) return; C('reco_click:' + e.id); window.open(e.url, '_blank', 'noopener'); });
+      sh.querySelectorAll('.reco').forEach((b) => b.onclick = () => { const e = LINKS.find((x) => x.id === b.dataset.id); if (!e) return; C('reco_click:' + e.id); window.open(e.q && P() && P().amazonUrl ? P().amazonUrl(e.q, false, true, { plain: true }) : e.url, '_blank', 'noopener'); });
     });
   }
 
