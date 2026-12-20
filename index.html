@@ -126,6 +126,8 @@
 
       <!-- 3.50.0: Papillons Fund des Tages (Website) -->
       <div class="tiles one"><button type="button" class="tile" data-go="funde"><span class="tile-i">🔍</span><span class="tile-t">Papillons Fund des Tages</span></button></div>
+      <!-- 3.76.0: Heute aufgeräumt (Mo 20.12.2026) – oben nur noch „Eure 2 Minuten“, Botschaft und Flügelschlag; der Rest steckt hier -->
+      <details class="home-more" id="homeMore"><summary>Mehr für euch</summary>
       <!-- 3.60.0: Fund jeden Tag aufs Handy – WhatsApp- und Telegram-Kanal (Mo 28.11.2026) -->
       <div class="tiles" id="kanalTiles"><button type="button" class="tile" data-go="wa"><span class="tile-i">💬</span><span class="tile-t">WhatsApp-Kanal</span></button><button type="button" class="tile" data-go="tg"><span class="tile-i">✈️</span><span class="tile-t">Telegram-Kanal</span></button></div>
 <div class="card soft hidden" id="giftRadar"></div>
@@ -138,6 +140,7 @@
       </div>
       <div class="card soft" id="bflyCard" style="padding:14px 16px"></div>
       <div class="counter-chip" id="tapCounter"></div>
+      </details>
     </section>
 
     <!-- ===== Orakel ===== -->
@@ -473,6 +476,7 @@
         <button type="button" class="tile" data-proxy="btnGift"><span class="tile-i">🎁</span><span class="tile-t">Über&shy;raschung</span></button>
         <button type="button" class="tile" data-go="wishes.coupons"><span class="tile-i">🎟️</span><span class="tile-t">Gutschein</span></button>
         <button type="button" class="tile" data-proxy="btnNah"><span class="tile-i">📡</span><span class="tile-t">Nah dran</span></button>
+        <button type="button" class="tile" id="btnKapsel"><span class="tile-i">⏳</span><span class="tile-t">Zeitkapsel</span></button>
         <button type="button" class="tile" data-go="share"><span class="tile-i">🖼️</span><span class="tile-t">Als Bild teilen</span></button>
       </div>
 <div class="card set-card own-card" id="ownCard">
@@ -610,6 +614,7 @@
 <script src="js/geschenk.js"></script>
 <script src="js/partner.js"></script>
 <script src="js/naehe.js"></script>
+<script src="js/ritual.js"></script>
 <script src="js/extra.js"></script>
 <script src="js/pfade.js"></script>
 <script src="js/reisen.js"></script>

@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.76.0', items: ['⏱️ Neu ganz oben: „Eure 2 Minuten“ – eine Frage am Tag. Die Antwort deines Schatzes siehst du erst, wenn du selbst geantwortet hast', '🦋 Flugserie: Wie viele Tage seid ihr beide dabei? Ein Aussetzer pro Woche ist erlaubt', '⏳ Zeitkapsel unter Schicken: Botschaft, die sich erst später öffnet', '🎁 Freitag bis Sonntag: eine Wochenend-Mission für euch zwei', '🧹 Heute ist aufgeräumt – alles Weitere unter „Mehr für euch“'] },
     { v: '3.75.3', items: ['↩️ Auch direkt nach dem Öffnen kommt beim Zurück erst der Hinweis, bevor die App schließt'] },
     { v: '3.75.2', items: ['↩️ Die Zurück-Taste führt zuverlässig Schritt für Schritt zur Startseite – die App schließt erst nach dem Hinweis'] },
     { v: '3.75.0', items: ['🔒 Sicherheits-Update: Umzug, Verbinden und Spiele zu zweit sind besser geschützt', '💞 Neu verbunden? Beide Handys fragen einmal, ob das wirklich der Schatz ist – erst dann teilen sie Jahrestage, Geburtstag und Vorlieben und erst dann gehen Botschaften raus', '📲 Neu verbinden geht nur, wenn beide Handys aktualisiert sind', '✂️ Trennen klappt auch ohne Netz: Die App zeigt an, bis der Dienst das Löschen bestätigt hat'] },

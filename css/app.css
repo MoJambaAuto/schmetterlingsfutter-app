@@ -760,3 +760,23 @@ html.cam-open, html.cam-open body { overflow:hidden; }
 
 /* 3.67.0: Slogan auf dem Willkommensbildschirm */
 .ob-slogan { font-family:var(--serif); font-weight:700; font-size:26px; line-height:1.25; color:var(--text); text-align:center; margin:2px 0 14px; }
+
+/* 3.76.0: Eure 2 Minuten, Wochenend-Mission, aufgeräumtes Heute */
+.ritual-card { padding:18px 20px; margin-bottom:14px; border:1.5px solid var(--accent-2); }
+.ri-serie { font-size:16px; font-weight:700; color:var(--text); background:var(--glass-2); border-radius:12px; padding:3px 10px; }
+.ri-q { font-size:21px; font-weight:700; line-height:1.35; color:var(--text); margin:10px 0 12px; }
+.ri-a { width:100%; box-sizing:border-box; font-size:18px; line-height:1.4; padding:10px 12px; border-radius:14px; border:1.5px solid var(--line); background:var(--glass); color:var(--text); font-family:inherit; resize:vertical; }
+.ri-lock { font-size:17px; color:var(--text-soft); margin:8px 0; line-height:1.4; }
+.ri-ans { background:var(--glass-2); border-radius:14px; padding:10px 14px; margin:8px 0; }
+.ri-ans.them { border-left:4px solid var(--accent-2); }
+.ri-who { font-size:15px; font-weight:700; color:var(--text-soft); margin-bottom:2px; }
+.ri-txt { font-size:18px; line-height:1.4; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
+.ri-q2 { font-size:15px; color:var(--text-soft); margin-bottom:4px; }
+.ri-done { font-size:17px; font-weight:700; color:var(--text); margin:10px 0 0; }
+.mission-card { padding:16px 18px; margin-bottom:14px; }
+.home-more { margin:6px 0 14px; }
+.home-more > summary { cursor:pointer; list-style:none; font-size:18px; font-weight:700; color:var(--text); padding:14px 16px; border-radius:16px; background:var(--glass); border:1px solid var(--line-soft); margin-bottom:12px; }
+.home-more > summary::-webkit-details-marker { display:none; }
+.home-more > summary::after { content:' ›'; }
+.home-more[open] > summary::after { content:' ⌄'; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }

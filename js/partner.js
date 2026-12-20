@@ -971,7 +971,7 @@
   const KIND = {
     msg: ['💌', 'Botschaft'], pic: ['🎨', 'Bild'], jingle: ['🎶', 'Jingle'], coupon: ['🎟️', 'Gutschein'],
     match: ['🎯', 'Spiel'], game: ['🎲', 'Spiel'], spiel: ['🎲', 'Spiel'], falter: ['🦋', 'Falter'],
-    checkin: ['🌦️', 'Wetterbericht'], gift: ['🎁', 'Überraschung'], unknown: ['❔', 'Neue Art von Nachricht']
+    checkin: ['🌦️', 'Wetterbericht'], ritual: ['⏱️', 'Frage des Tages'], kapsel: ['⏳', 'Zeitkapsel'] /* 3.76.0 */, gift: ['🎁', 'Überraschung'], unknown: ['❔', 'Neue Art von Nachricht']
   };
   const CAN_REPLY = { msg: 1, pic: 1, jingle: 1, coupon: 1 };
   const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
