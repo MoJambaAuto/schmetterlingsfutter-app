@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const D = window.LUZIFER_DATA;
-  D.version = '3.75.5';
+  D.version = '3.75.6';
   /* Grundton des Klavier-Samples fürs Liebeslied-Pad (audio/pad.wav), wird beim Einbau gemessen */
   D.padBase = 525.51;
 
@@ -796,6 +796,50 @@
     "Schmuck Gravur personalisiert Partner": 'B0FFGVKSDT',
     "Schmuck Gravur Datum Partner": 'B0FFGVKSDT',
     "personalisiertes Geschenk Paar": 'B088FZRTCG',
-    "Blumenwiese Samen Geschenk": 'B0GQHRNHM4'
+    "Blumenwiese Samen Geschenk": 'B0GQHRNHM4',
+    /* 3.75.6 (20.12.2026): 44 häufige Suchvorschläge auf Bestseller laut zentraler Keepa-Suche (keepa-daten/schmetterlingsfutter-suchbegriffe.csv, Stand 19.12.) */
+    "Massagekerze": 'B0D5BHHBMR',
+    "Popcornmaschine": 'B0D14SVVWT',
+    "Picknickdecke wasserdicht": 'B0CYCDXY3X',
+    "Ohrstöpsel Konzert": 'B0DSLM3KJ1',
+    "Karaoke Mikrofon Bluetooth": 'B08CRHB6NM',
+    "Mini Beamer": 'B0GXJVWSX1',
+    "Malen nach Zahlen Paar": 'B0HDXYZRW2',
+    "Puzzle 1000 Teile Erwachsene": 'B0CXXWJJZ7',
+    "Bademantel Paar Set": 'B08KS46CDP',
+    "Sofortbildkamera": 'B0H3CF2N5J',
+    "Plattenspieler": 'B0GFG86MCK',
+    "Rubbel Landkarte Deutschland Ausflüge": 'B0BNJ72C9G',
+    "Sanduhr 10 Minuten": 'B0DZH6C4XJ',
+    "Thermosbecher to go": 'B09J5C155F',
+    "Sofatablett": 'B0FGVSPSJJ',
+    "Partyspiel Erwachsene": 'B09T3K9ZC6',
+    "Popcorn Becher Set": 'B0DGWWZ5X6',
+    "Cocktail Set Zuhause": 'B0DPCNFB3X',
+    "Quiz Spiel Erwachsene": 'B0F3P27R96',
+    "Nudelmaschine": 'B0B8DV6CK5',
+    "Kopfhörer Splitter Klinke": 'B00LM0ZGK6',
+    "Regenschirm groß Paar": 'B0BMJH2QBJ',
+    "Partnerhandschuhe": 'B07JMXDPC4',
+    "Schürze Paar Set": 'B07NVHTJJ1',
+    "Kuschelkissen groß": 'B0C4PVB5G6',
+    "Badezusatz Set Entspannung": 'B09HXRGC14',
+    "Weingläser Set 2": 'B0B1JH2HRM',
+    "Aquarell Set Anfänger": 'B087Q4SJ2K',
+    "Bastelset Erwachsene": 'B0FPXJ7MGT',
+    "Waffeleisen Herz": 'B00F5VF98M',
+    "Eierbecher Set 2": 'B0DT9HRN3S',
+    "Leselampe Buch": 'B0C3BC4QG2',
+    "Hot Stone Massage Set": 'B0DKK1D7JM',
+    "Saunatuch Set": 'B0DWN6FC9R',
+    "Tischgrill Balkon": 'B0CSDCSN8H',
+    "Verdunklungsvorhang": 'B0FHKZV3QB',
+    "Wanderrucksack 20 Liter": 'B0BZPQ5WX9',
+    "Zelt 2 Personen": 'B0H3J1826W',
+    "Dry Bag wasserdicht": 'B0BKQGM42N',
+    "Plattenspieler Bluetooth": 'B08H87HRRD',
+    "Ukulele Set Anfänger": 'B07YK9Y6ZY',
+    "Opernglas": 'B005EJLZJC',
+    "Kopfhörer Bluetooth": 'B0CCZ26B5V'
   };
 })();
