@@ -91,6 +91,7 @@
     const r = R(); if (!MEILEN.includes(n) || r.gefeiert === n) return;
     r.gefeiert = n; L.save(); L.spawnHearts(18); L.haptic(30);
     L.toast('🦋 ' + n + ' Tage Flugserie! Ihr zwei seid ein eingespieltes Team.'); C('ri_meile_' + n);
+    if (window.LZWS) window.LZWS.meile(n); /* 3.77.0: Weitersagen-Karte, höchstens zweimal (js/weitersagen.js) */
   }
 
   /* ---------- Senden (mit Nachholen, falls gerade kein Netz oder noch nicht bestätigt) ---------- */

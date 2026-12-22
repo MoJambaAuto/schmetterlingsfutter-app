@@ -659,6 +659,9 @@
     /* 3.74.1: YouTube-Kanal Schmetterlingsfutter (Mo-Ja 07.12.2026) – normaler Link, keine Einbettung */
     yt: () => window.open('https://www.youtube.com/@schmetterlingsfutter', '_blank', 'noopener'),
     web: () => window.open('https://schmetterlingsfutter.de/', '_blank', 'noopener'),
+    /* 3.77.0: Weitersagen (js/weitersagen.js) – App empfehlen; in der Play-App bei Google Play bewerten */
+    empfehlen: () => { if (window.LZWS) window.LZWS.empfehlen(); },
+    bewerten: () => { if (window.LZWS) window.LZWS.bewerten(); },
     /* 3.68.0: Spotify-Künstlerseite Mo The Machine (Mo 02.12.2026: Spotify überall im Multiversum verlinken) – nur Link, kein Spotify-Player */
     musik: () => window.open('https://open.spotify.com/artist/18TROzXEy2jdsyHmMEInzo', '_blank', 'noopener'),
     setdate: () => { $('btnSetDate').click(); },

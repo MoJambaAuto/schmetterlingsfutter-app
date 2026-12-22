@@ -98,6 +98,8 @@
     ['Wir', '🔍', 'Selbst suchen: Geschenk, Anlass, Idee', 'suchen suche amazon kaufen geschenk idee eigene shop produkt anlass bestellen', '', () => { if (P()) P().searchSheet(); }],
     ['Wir', '🔍', 'Papillons Fund des Tages: jeden Tag ein kurioses Geschenk', 'fund funde fund des tages kurios kurioses lustig witzig geschenk wichteln wichtelgeschenk papillon täglich whatsapp kanal', '', () => { window.open('https://schmetterlingsfutter.de/funde/', '_blank', 'noopener'); }],
     /* 3.60.0: Papillon folgen */
+    /* 3.77.0: Weitersagen */
+    ['Wir', '💌', 'App weiterempfehlen oder bewerten', 'weiterempfehlen empfehlen empfehlung weitersagen teilen freunde einladen tipp bewerten bewertung sterne rezension google play store', '', spot('settings', 'weiterCard')],
     ['Wir', '💬', 'Papillon folgen: WhatsApp, Telegram, TikTok, Facebook', 'folgen kanal kanäle whatsapp telegram tiktok facebook instagram social abonnieren website', '', spot('settings', 'folgenCard')],
     ['Einstellungen', '✏️', 'Namen und Symbole ändern', 'name namen aendern symbol emoji anrede', '', spot('settings', 'setSender')],
     ['Einstellungen', '🎨', 'Farbwelt', 'farbe farben design aussehen dunkel hell', '', spot('settings', 'themeGrid')],

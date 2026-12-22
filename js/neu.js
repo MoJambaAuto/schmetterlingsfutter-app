@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.77.0', items: ['💌 Neu unter ⚙️ → „Weitersagen“: Empfehlt Schmetterlingsfutter mit einem Tipp weiter', '⭐ In der Play-App: Schmetterlingsfutter bei Google Play bewerten'] },
     { v: '3.76.0', items: ['⏱️ Neu ganz oben: „Eure 2 Minuten“ – eine Frage am Tag. Die Antwort deines Schatzes siehst du erst, wenn du selbst geantwortet hast', '🦋 Flugserie: Wie viele Tage seid ihr beide dabei? Ein Aussetzer pro Woche ist erlaubt', '⏳ Zeitkapsel unter Schicken: Botschaft, die sich erst später öffnet', '🎁 Freitag bis Sonntag: eine Wochenend-Mission für euch zwei', '🧹 Heute ist aufgeräumt – alles Weitere unter „Mehr für euch“'] },
     { v: '3.75.3', items: ['↩️ Auch direkt nach dem Öffnen kommt beim Zurück erst der Hinweis, bevor die App schließt'] },
     { v: '3.75.2', items: ['↩️ Die Zurück-Taste führt zuverlässig Schritt für Schritt zur Startseite – die App schließt erst nach dem Hinweis'] },

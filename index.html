@@ -5,6 +5,19 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FraOjtqCFit8v7dgLzVnE1bUJ0Nz2ub+yJjfF0nC6Cs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://mojambaauto.github.io https://schmetterlingsfutter-relay.mojamba-automation.workers.dev wss://schmetterlingsfutter-relay.mojamba-automation.workers.dev ws://localhost:8787 https://tiles.openfreemap.org http://localhost:8787 data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="Schmetterlingsfutter: kostenlose App für Paare. Tägliche Liebesbotschaften, Gänseblümchen-Orakel, Jahrestage und Liebes-Gutscheine halten Liebe, Leidenschaft und Spaß lebendig. Ohne Konto, ohne fremde Analyse-Werkzeuge, funktioniert auch offline.">
+<!-- 3.77.0: Vorschau für geteilte Links (WhatsApp, Facebook, Foren). Das Bild liegt auf der Website und wird dort gepflegt. -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Schmetterlingsfutter">
+<meta property="og:url" content="https://app.schmetterlingsfutter.de/">
+<meta property="og:title" content="Schmetterlingsfutter – kostenlose App für Paare">
+<meta property="og:description" content="Jeden Tag eine Frage für euch beide, Spiele zu zweit und Liebesbotschaften. Ohne Konto, ohne Abo.">
+<meta property="og:image" content="https://schmetterlingsfutter.de/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Schmetterling mit Herzflügeln neben dem Schriftzug Schmetterlingsfutter – die Paar-App">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1a0a1e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -410,6 +423,15 @@
         <div class="row set-btns"><button class="pill-btn small ghost danger" id="btnReset">Alles löschen</button></div>
       </div>
 
+      <!-- 3.77.0: Weitersagen (Mo 22.12.2026: App kostenlos bekannter machen) – „Bei Google Play bewerten“ zeigt sich nur in der Play-App (js/weitersagen.js) -->
+      <div class="card set-card" id="weiterCard">
+        <div class="eyebrow">Weitersagen</div>
+        <div class="row wrap set-btns">
+          <button type="button" class="pill-btn small" data-go="empfehlen">💌 App weiterempfehlen</button>
+          <button type="button" class="pill-btn small hidden" id="wsBewerten" data-go="bewerten">⭐ Bei Google Play bewerten</button>
+        </div>
+      </div>
+
       <!-- 3.60.0: Papillon folgen – alle Kanäle an einer Stelle (Mo 28.11.2026) -->
       <div class="card set-card" id="folgenCard">
         <div class="eyebrow">Papillon folgen</div>
@@ -637,6 +659,7 @@
 <script src="js/buehne.js"></script>
 <script src="js/neu.js"></script>
 <script src="js/stats.js"></script>
+<script src="js/weitersagen.js"></script>
 <script src="js/zurueck.js"></script>
 <script src="js/zeig.js"></script>
 <script src="js/feinschliff.js"></script>
