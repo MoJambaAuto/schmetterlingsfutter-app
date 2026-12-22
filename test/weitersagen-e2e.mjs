@@ -1,5 +1,6 @@
-// Weitersagen (3.77.0) · Aufruf: node test/weitersagen-e2e.mjs (APP_ROOT=<alter Stand> zeigt, dass es die Knöpfe vorher nicht gab).
-// Prüft im Handy-Format (390 px): Knöpfe in den Einstellungen, „Bei Google Play bewerten“ nur in der Play-App,
+// Weitersagen (3.77.0, 3.77.1) · Aufruf: node test/weitersagen-e2e.mjs (APP_ROOT=<alter Stand> zeigt, dass es die Knöpfe vorher nicht gab).
+// Prüft im Handy-Format (390 px): Knöpfe in den Einstellungen, „Bei Google Play bewerten“ nur in der Play-App –
+// seit 3.77.1 auch NICHT mehr in der Web-App auf einem Handy, das früher einmal die Play-App hatte (Merker sf.twa bleibt dort) –,
 // Karte auf „Heute“ nach 7 Tagen Flugserie über den echten Weg (antworten, Handy weitergeben), „Später“, zweite Karte ab 30 Tagen,
 // nie wieder nach einer Aktion, Verschwinden nach 7 Tagen. Teilen-Menü und Fenster-Öffnen sind nachgebaut: nichts geht nach außen.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path';
@@ -14,8 +15,11 @@ const PLAY = 'https://play.google.com/store/apps/details?id=de.mojamba.schmetter
 let fail = 0; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
 const browser = await chromium.launch(); const errors = [];
 
-async function open(query) {
+async function open(query, opt) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', isMobile: true, hasTouch: true });
+  /* 3.77.1: merker = Handy, auf dem früher die Play-App lief (sf.twa steht noch); herkunft = Start aus der Play-App (Chrome meldet dann android-app://…) */
+  if (opt && opt.merker) await ctx.addInitScript(() => { try { localStorage.setItem('sf.twa', '1'); } catch (e) {} });
+  if (opt && opt.herkunft) await ctx.addInitScript((h) => { Object.defineProperty(Document.prototype, 'referrer', { configurable: true, get: () => h }); }, opt.herkunft);
   /* Teilen-Menü und neue Fenster nachbauen, damit der Test nichts nach außen schickt */
   await ctx.addInitScript(() => {
     window.__share = []; window.__open = [];
@@ -23,11 +27,15 @@ async function open(query) {
     window.open = (u) => { window.__open.push(String(u)); return null; };
   });
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
+  await lade(page, query);
+  return { ctx, page };
+}
+async function lade(page, query) {
   await page.goto('http://localhost:' + PORT + '/index.html' + (query || '')); await page.waitForFunction(() => window.LZ && window.LZRI && window.LZS, null, { timeout: 15000 });
   await page.evaluate(() => { const o = document.getElementById('onboarding'); if (o) o.classList.add('hidden'); LZ.S.onboarded = true; LZ.save(); });
   await sleep(1200); await page.evaluate(() => { if (LZ.closeSheet) LZ.closeSheet(); }); await sleep(300);
-  return { ctx, page };
 }
+const zuWeitersagen = async (page) => { await page.evaluate(() => LZ.showView('settings')); await sleep(300); await page.locator('#weiterCard').scrollIntoViewIfNeeded(); await sleep(200); };
 const card = (p) => p.evaluate(() => { const c = document.getElementById('weiterPromo'); if (!c) return null; const r = c.getBoundingClientRect(); return { knoepfe: [...c.querySelectorAll('button')].map((b) => b.dataset.ws), nach: (c.previousElementSibling || {}).id, links: Math.round(r.left), rechts: Math.round(r.right), breit: document.documentElement.scrollWidth }; });
 const ws = (p) => p.evaluate(() => JSON.parse(JSON.stringify(LZ.S.ws || {})));
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
@@ -52,9 +60,9 @@ console.log('1 · Einstellungen im Browser');
   await ctx.close();
 }
 
-console.log('2 · Einstellungen in der Play-App (?twa=1)');
+console.log('2 · Einstellungen in der Play-App (Start über die alte Adresse aus der Play-App: ?twa=1&twan=1)');
 {
-  const { ctx, page } = await open('?twa=1');
+  const { ctx, page } = await open('?twa=1&twan=1');
   await page.evaluate(() => LZ.showView('settings')); await sleep(300);
   await page.locator('#weiterCard').scrollIntoViewIfNeeded(); await sleep(200);
   ok(await page.locator('#wsBewerten').isVisible(), '„Bei Google Play bewerten“ ist sichtbar');
@@ -63,6 +71,86 @@ console.log('2 · Einstellungen in der Play-App (?twa=1)');
   await page.tap('#wsBewerten'); await sleep(300);
   const op = await page.evaluate(() => window.__open);
   ok(op.length === 1 && op[0] === PLAY, 'öffnet genau die Store-Seite der App: ' + op[0]);
+  await lade(page, ''); await zuWeitersagen(page);
+  ok(await page.locator('#wsBewerten').isVisible(), 'bleibt sichtbar, wenn die Play-App mitten in der Sitzung neu lädt (ohne die Zusätze in der Adresse)');
+  await ctx.close();
+}
+
+console.log('2b · Web-App auf einem Handy, das früher die Play-App hatte (Merker sf.twa steht noch, Start ohne ?twa=1) – Mo 22.12.2026');
+{
+  const { ctx, page } = await open('', { merker: true });
+  ok((await page.evaluate(() => LZ.inTwa())) === true, 'der dauerhafte Merker gilt weiter (Amazon-Knöpfe gehen dort über die Website)');
+  ok((await page.evaluate(() => !!(LZ.inTwaNow && LZ.inTwaNow()))) === false, 'dieser Start kommt nicht aus der Play-App');
+  await zuWeitersagen(page);
+  ok(await page.locator('#weiterCard [data-go="empfehlen"]').isVisible(), '„App weiterempfehlen“ ist sichtbar');
+  ok(!(await page.locator('#wsBewerten').isVisible()), '„Bei Google Play bewerten“ ist NICHT sichtbar');
+  await shot(page, '2b-einstellungen-web-app-alter-merker');
+  await page.evaluate(() => LZWS.bewerten()); ok((await page.evaluate(() => window.__open)).length === 0, 'bewerten() tut dort nichts');
+  await page.evaluate(() => LZWS.meile(7)); const c = await card(page);
+  ok(c && c.knoepfe.join() === 'empfehlen,spaeter', 'Karte auf „Heute“ ohne Bewerten-Knopf: ' + (c && c.knoepfe.join()));
+  await ctx.close();
+}
+
+{
+  const { ctx, page } = await open('?twa=1');
+  ok((await page.evaluate(() => LZ.inTwa())) === true && (await page.evaluate(() => !!(LZ.inTwaNow && LZ.inTwaNow()))) === false, '?twa=1 allein setzt nur den dauerhaften Merker');
+  await zuWeitersagen(page);
+  ok(!(await page.locator('#wsBewerten').isVisible()), '„Bei Google Play bewerten“ ist mit ?twa=1 allein NICHT sichtbar');
+  await ctx.close();
+}
+
+console.log('2c · Start aus der Play-App (Herkunft android-app://de.mojamba.schmetterlingsfutter)');
+{
+  const { ctx, page } = await open('', { herkunft: 'android-app://de.mojamba.schmetterlingsfutter/' });
+  ok((await page.evaluate(() => !!(LZ.inTwaNow && LZ.inTwaNow()))) === true, 'dieser Start kommt aus der Play-App');
+  await zuWeitersagen(page);
+  ok(await page.locator('#wsBewerten').isVisible(), '„Bei Google Play bewerten“ ist sichtbar');
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open('', { herkunft: 'android-app://com.beispiel.andere/' });
+  await zuWeitersagen(page);
+  ok(!(await page.locator('#wsBewerten').isVisible()), 'eine fremde App als Herkunft zählt nicht');
+  await ctx.close();
+}
+
+console.log('2d · Umzug von der alten Adresse (hier localhost) zur neuen (hier 127.0.0.1): js/umzug.js sagt weiter, ob DIESER Start aus der Play-App kommt');
+async function umzug(opt) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', isMobile: true, hasTouch: true });
+  await ctx.addInitScript((o) => {
+    window.__share = []; window.__open = []; window.open = (u) => { window.__open.push(String(u)); return null; };
+    if (location.hostname !== 'localhost') return; /* nur die „alte Adresse“ vorbereiten */
+    try { localStorage.setItem('sf.umzugTest', o.neu); if (o.merker) localStorage.setItem('sf.twa', '1'); } catch (e) {}
+    if (o.herkunft) Object.defineProperty(Document.prototype, 'referrer', { configurable: true, get: () => o.herkunft });
+  }, { neu: 'http://127.0.0.1:' + PORT + '/', merker: !!opt.merker, herkunft: opt.herkunft || '' });
+  const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('http://localhost:' + PORT + '/index.html').catch(() => {});
+  await page.waitForURL((u) => u.hostname === '127.0.0.1', { timeout: 15000 });
+  await page.waitForFunction(() => window.LZ && window.LZRI && window.LZS, null, { timeout: 15000 });
+  await page.evaluate(() => { const o = document.getElementById('onboarding'); if (o) o.classList.add('hidden'); LZ.S.onboarded = true; LZ.save(); });
+  await sleep(1200); await page.evaluate(() => { if (LZ.closeSheet) LZ.closeSheet(); }); await sleep(300);
+  return { ctx, page, suche: new URL(page.url()).search };
+}
+{
+  const { ctx, page, suche } = await umzug({ merker: true });
+  ok(/[?&]twa=1(&|$)/.test(suche) && !/twan=1/.test(suche), 'alte Adresse mit altem Merker, Start NICHT aus der Play-App: nur twa=1 kommt mit (' + suche + ')');
+  ok((await page.evaluate(() => LZ.inTwa())) === true, 'der dauerhafte Merker kommt an der neuen Adresse an');
+  await zuWeitersagen(page);
+  ok(!(await page.locator('#wsBewerten').isVisible()), '„Bei Google Play bewerten“ ist dort NICHT sichtbar');
+  await ctx.close();
+}
+{
+  const { ctx, page, suche } = await umzug({ herkunft: 'android-app://de.mojamba.schmetterlingsfutter/' });
+  ok(/[?&]twa=1(&|$)/.test(suche) && /[?&]twan=1(&|$)/.test(suche), 'Start aus der Play-App an der alten Adresse: twa=1 und twan=1 kommen mit (' + suche + ')');
+  await zuWeitersagen(page);
+  ok(await page.locator('#wsBewerten').isVisible(), '„Bei Google Play bewerten“ ist sichtbar');
+  await ctx.close();
+}
+{
+  const { ctx, page, suche } = await umzug({});
+  ok(!/twa/.test(suche), 'alte Adresse ohne Merker: kein Zusatz (' + (suche || 'leer') + ')');
+  await zuWeitersagen(page);
+  ok(!(await page.locator('#wsBewerten').isVisible()), '„Bei Google Play bewerten“ ist NICHT sichtbar');
   await ctx.close();
 }
 
@@ -104,7 +192,7 @@ console.log('3 · Karte auf „Heute“ nach 7 Tagen Flugserie (echter Weg: antw
 
 console.log('4 · Karte in der Play-App, „Später“ zweimal, Ablauf nach 7 Tagen');
 {
-  const { ctx, page } = await open('?twa=1');
+  const { ctx, page } = await open('?twa=1&twan=1');
   await page.evaluate(() => LZWS.meile(3)); ok((await card(page)) === null, 'bei 3 Tagen keine Karte');
   await page.evaluate(() => LZWS.meile(21)); const c1 = await card(page);
   ok(c1 && c1.knoepfe.join() === 'empfehlen,bewerten,spaeter', 'in der Play-App mit „Bei Google Play bewerten“: ' + (c1 && c1.knoepfe.join()));

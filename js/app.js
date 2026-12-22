@@ -844,17 +844,29 @@
       return localStorage.getItem('sf.twa') === '1';
     } catch (e) { return false; }
   }
+  /* 3.77.1: Läuft die App JETZT als Play-App? Der Merker sf.twa oben bleibt für immer auf dem Gerät, auch wenn jemand
+     später die Web-App aus dem Browser nutzt. Für die Amazon-Wege ist das die sichere Seite. Für „Bei Google Play bewerten“
+     (js/weitersagen.js) nicht: Mo 22.12.2026, sein Handy hatte den Merker noch, nutzt aber die Web-App – der Knopf führte
+     in den Play Store mit „Installieren“. Hier zählt deshalb nur dieser Start: Herkunft android-app://… oder twan=1,
+     das js/umzug.js an der alten Adresse mitgibt, wenn der Start dort gerade aus der Play-App kam. ?twa=1 allein
+     heißt nur „hier lief einmal die Play-App“ und zählt nicht. Gemerkt bis der Tab endet (sessionStorage), damit ein
+     Neuladen mitten in der Sitzung nichts ändert. */
+  const twaStart = (() => { try { return /^android-app:\/\/de\.mojamba\.schmetterlingsfutter/.test(document.referrer || '') || /[?&]twan=1(&|$)/.test(location.search); } catch (e) { return false; } })();
+  function inTwaNow() {
+    if (twaStart) { try { sessionStorage.setItem('sf.twaNow', '1'); } catch (e) {} return true; }
+    try { return sessionStorage.getItem('sf.twaNow') === '1'; } catch (e) { return false; }
+  }
   /* q = Suchbegriff, cent = Höchstbetrag (Preisfilter), noTag = Stelle verlinkt heute ohne Partnerkennung,
      fam (3.57.1) = Familien-Tipp der Raupenzeit: die Website setzt dann die eigene Kennung dafür (k=fam; eine ältere Website-Fassung übergeht das) */
   function webGift(q, cent, noTag, fam, asin) {
     /* 3.59.0: asin = geprüfte Produktnummer, die Website öffnet dann die Produktseite (ältere Website-Fassung übergeht d und zeigt die Suche) */
     return 'https://schmetterlingsfutter.de/geschenk/?q=' + encodeURIComponent(q) + (cent > 0 ? '&m=' + Math.round(cent) : '') + (noTag ? '&a=1' : '') + (fam && !noTag ? '&k=fam' : '') + (asin && /^[A-Z0-9]{10}$/.test(asin) ? '&d=' + asin : '');
   }
-  inTwa();
+  inTwa(); inTwaNow();
   window.LZ = {
     get S() { return S; }, save, fmt, esc, pick, toast, openSheet, closeSheet, confirmSheet, promptSheet,
     spawnHearts, showMessage, showView, showSub, haptic, fmtDate, parseISODate, atMidnight, todayKey, shareText, renderHeader,
-    setToggle, showEnvelope, renderTime, ago, tidyMsg, inTwa, webGift
+    setToggle, showEnvelope, renderTime, ago, tidyMsg, inTwa, inTwaNow, webGift
   };
 
   /* Melden: schickt den Wortlaut der Vorlage (ohne eure Namen) an die Redaktion */

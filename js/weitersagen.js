@@ -2,7 +2,9 @@
    Mo 22.12.2026: Die App soll bekannter werden, ohne Geld. Zwei Wege, die nur echte Nutzer gehen können:
    1. „App weiterempfehlen“ öffnet das Teilen-Menü des Handys mit kurzem Text und Link zur Website.
       Die Nachricht schickt der Mensch selbst. Die App verschickt nichts und merkt sich keinen Empfänger.
-   2. „Bei Google Play bewerten“ gibt es nur in der Play-App (L.inTwa) und führt zur Store-Seite. Ohne Belohnung und
+   2. „Bei Google Play bewerten“ gibt es nur in der Play-App und führt zur Store-Seite. Seit 3.77.1 zählt dafür, ob die
+      App JETZT aus der Play-App läuft (L.inTwaNow), nicht der dauerhafte Merker (L.inTwa): Bewerten kann bei Google nur,
+      wer die App aus dem Play Store installiert hat (support.google.com/googleplay/answer/4346705). Ohne Belohnung und
       ohne Vorfrage: Google lässt Bewertungen gegen Gegenleistung nicht zu
       (support.google.com/googleplay/android-developer/answer/9898684). Googles eingebaute Bewertungsabfrage gibt es nur
       für Kotlin/Java, C++, Unity und Unreal, nicht für Web-Apps; für einen Knopf nennt Google den Weg zum Store
@@ -22,7 +24,7 @@
   const WEB = 'https://schmetterlingsfutter.de/'; /* wie in js/extra.js: Teilen an Dritte führt auf die Website (mit Knopf zur App) */
   const TEXT = 'Tipp für euch zwei: Schmetterlingsfutter 🦋\nEine kostenlose App für Paare: jeden Tag eine Frage für beide, Spiele zu zweit und Liebesbotschaften. Ohne Konto, ohne Abo.\n' + WEB;
   const ERSTE = 7, ZWEITE = 30, SICHTBAR = 7 * 864e5;
-  const playApp = () => !!(L.inTwa && L.inTwa());
+  const playApp = () => !!(L.inTwaNow && L.inTwaNow());
   const W = () => { const s = S(); if (!s.ws || typeof s.ws !== 'object') s.ws = {}; return s.ws; };
 
   function fertig() { const w = W(); w.fertig = true; delete w.karte; L.save(); render(); }
