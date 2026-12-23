@@ -71,6 +71,8 @@
   function day(d) { const r = R(); if (!r.days[d]) r.days[d] = {}; return r.days[d]; }
   function tidy() { const r = R(), min = dayNo(L.todayKey()) - KEEP_DAYS; Object.keys(r.days).forEach((d) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || dayNo(d) < min) delete r.days[d]; }); }
   const linked = () => !!(P && P.paired && P.paired());
+  /* 3.79.0: Verbindung steht und ist auf diesem Handy bestätigt – vorher nimmt send() nichts an */
+  const bereit = () => { const p = linked() && P.P().partner; return !!(p && p.joined && !p.check); };
   const them = () => (P && P.paired && P.paired() ? P.partnerName() : S().receiver) || 'dein Schatz';
   const done = (d) => { const x = R().days[d]; return !!(x && x.me && x.them); };
 
@@ -98,10 +100,13 @@
 
   /* ---------- Senden (mit Nachholen, falls gerade kein Netz oder noch nicht bestätigt) ---------- */
   async function sendeMeine(d) {
-    const x = R().days[d]; if (!x || !x.me || x.me.sent || x.me.local || !linked()) return;
+    const x = R().days[d]; if (!x || !x.me || x.me.sent || x.me.local || !bereit()) return;
     try { await P.send({ t: 'ritual', d, q: x.q || '', a: x.me.a }); x.me.sent = true; L.save(); } catch (e) { /* später nochmal */ }
   }
-  function nachholen() { if (!linked()) return; Object.keys(R().days).forEach((d) => { if (dayNo(d) >= dayNo(L.todayKey()) - 2) sendeMeine(d); }); }
+  function nachholen() { if (!linked()) return; Object.keys(R().days).forEach((d) => { if (dayNo(d) >= dayNo(L.todayKey()) - 2) sendeMeine(d).then(render); }); }
+  /* 3.79.0: Wer vor dem Verbinden geantwortet hat (Antwort nur auf diesem Handy), schickt sie mit einem Tipp. Von selbst geht sie nicht raus. */
+  const lokal = (x) => !!(bereit() && x.me && x.me.local && !(x.them && x.them.local));
+  function nachreichen() { const d = L.todayKey(), x = R().days[d]; if (!x || !lokal(x)) return; x.me.local = false; L.save(); C('ri_nachgereicht'); render(); sendeMeine(d).then(render); }
 
   /* ---------- Karte auf Heute ---------- */
   function card() {
@@ -125,22 +130,26 @@
         '<div class="row" style="justify-content:flex-start;margin-top:10px"><button type="button" class="pill-btn primary" id="riSend">' + (linked() ? 'Antworten' : 'Speichern') + '</button></div>';
     } else if (!x.them) {
       body = '<div class="ri-ans"><div class="ri-who">Du</div><div class="ri-txt">' + esc(x.me.a) + '</div></div>' +
-        (linked() ? '<p class="ri-lock">🔒 Die Antwort von ' + name + ' erscheint hier, sobald ' + name + ' geantwortet hat.</p>' +
+        (lokal(x) ? '<div class="row wrap" style="justify-content:flex-start;margin-top:10px"><button type="button" class="pill-btn primary" id="riNach">An ' + name + ' schicken</button></div>'
+          : linked() && !bereit() && !x.me.local ? '<p class="ri-lock">💌 Geht an ' + name + ', sobald ihr verbunden seid.</p>'
+          : linked() && !(x.me.local && !bereit()) ? '<p class="ri-lock">🔒 Die Antwort von ' + name + ' erscheint hier, sobald ' + name + ' geantwortet hat.</p>' +
           (x.me.sent ? '' : '<p class="hint" style="margin:6px 0 0">Wird gesendet, sobald Netz da ist.</p>')
           : '<div class="row wrap" style="justify-content:flex-start;margin-top:10px"><button type="button" class="pill-btn primary" id="riPass">Jetzt antwortet ' + name + ' (Handy weitergeben)</button></div>');
     } else {
       const andere = x.them.q && x.them.q !== x.q ? '<div class="ri-q2">' + name + ' hatte die Frage: „' + esc(x.them.q) + '“</div>' : '';
       body = '<div class="ri-ans"><div class="ri-who">Du</div><div class="ri-txt">' + esc(x.me.a) + '</div></div>' +
         '<div class="ri-ans them"><div class="ri-who">' + name + '</div>' + andere + '<div class="ri-txt">' + esc(x.them.a) + '</div></div>' +
+        (lokal(x) ? '<div class="row wrap" style="justify-content:flex-start;margin-top:10px"><button type="button" class="pill-btn primary" id="riNach">Meine Antwort an ' + name + ' schicken</button></div>' : '') +
         '<p class="ri-done">✨ Geschafft für heute. Redet heute Abend kurz darüber.</p>';
     }
-    const sig = JSON.stringify([d, f.t, !!x.me, !!x.them, x.me && x.me.sent, n, linked()]);
+    const sig = JSON.stringify([d, f.t, !!x.me, !!x.them, x.me && x.me.sent, n, linked(), bereit(), x.me && x.me.local, name]);
     if (c.dataset.sig === sig) return; c.dataset.sig = sig;
     const alt = $('riA'), entwurf = alt ? alt.value : '', fokus = alt && document.activeElement === alt; /* Tippen nicht verlieren, wenn etwas ankommt */
     c.innerHTML = '<div class="row between"><div class="eyebrow" style="margin:0">⏱️ Eure 2 Minuten</div>' + s + '</div>' +
       '<div class="ri-q">' + esc(f.t) + '</div>' + body;
     const neu = $('riA'); if (neu && entwurf) { neu.value = entwurf; if (fokus) neu.focus(); }
     const b = c.querySelector('#riSend'); if (b) b.onclick = () => antworten(f);
+    const na = c.querySelector('#riNach'); if (na) na.onclick = nachreichen;
     const p = c.querySelector('#riPass'); if (p) p.onclick = weitergeben;
   }
   function antworten(f) {
@@ -271,6 +280,10 @@
   document.addEventListener('lzt-neu', () => { const c = $('ritualCard'); if (c) delete c.dataset.sig; render(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') alles(); });
   setInterval(() => { if (document.visibilityState === 'visible') { render(); missionCard(); kapselCheck(); } }, 60e3); /* Mitternacht, fällige Kapseln */
-  window.LZRI = { render, serie, kapselSheet, missionCard, frageHeute };
+  /* 3.79.0: für die Feier nach dem Verbinden (js/koppeln.js) und confirmPartner (js/partner.js) */
+  const offen = () => { const x = R().days[L.todayKey()]; return !(x && x.me); };
+  const zeigen = () => { L.showView('home'); render(); setTimeout(() => { const c = $('ritualCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80); };
+  const verbunden = () => { nachholen(); render(); };
+  window.LZRI = { offen, zeigen, verbunden, render, serie, kapselSheet, missionCard, frageHeute };
   alles();
 })();

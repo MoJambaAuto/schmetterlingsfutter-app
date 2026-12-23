@@ -795,9 +795,9 @@
     if (obStep === 0) { const v = $('obSender').value.trim(); if (!v) { toast('Wie soll ich dich nennen?'); return; } ob.sender = v; }
     if (obStep === 1) { const v = $('obReceiver').value.trim(); if (!v) { toast('Wie heißt dein Schatz?'); return; } ob.receiver = v; }
     if (obStep === 2) { const v = $('obDate').value; if (v && parseISODate(v) > new Date()) { toast('Das Datum liegt in der Zukunft'); return; } ob.anniversary = v || null; }
-    obShow(obStep + 1);
+    obShow(obStep === 1 && S.pendingPair && !S.onboarded ? 4 : obStep + 1); /* 3.79.0: Eingeladene nennen nur die zwei Namen – Jahrestag kommt vom Schatz, Farbwelt steht unter ⚙️ */
   });
-  document.querySelectorAll('#onboarding [data-prev]').forEach((b) => b.onclick = () => obShow(obStep - 1));
+  document.querySelectorAll('#onboarding [data-prev]').forEach((b) => b.onclick = () => obShow(obStep === 4 && S.pendingPair && !S.onboarded ? 1 : obStep - 1));
   document.querySelectorAll('#onboarding input').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const n = document.querySelector('.ob-step.active [data-next]'); if (n) n.click(); } }));
   $('obFinish').onclick = () => {
     Object.assign(S, ob, { onboarded: true }); save();

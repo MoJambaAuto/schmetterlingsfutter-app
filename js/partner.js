@@ -31,6 +31,7 @@
   const SECRET_LEN = 26;
   const fmtCode = (pair, secret) => pair + '-' + (secret.length === 12 ? secret.slice(0, 6) + '-' + secret.slice(6) : secret.length === 26 ? secret.slice(0, 20).match(/.{5}/g).join('-') + '-' + secret.slice(20) : secret.match(/.{1,5}/g).join('-'));
   function parseCode(raw) {
+    const lm = /[?&]pair=([^&#\s]+)/.exec(String(raw || '')); if (lm) { try { raw = decodeURIComponent(lm[1]); } catch (e) { return null; } } /* 3.79.0: ganzer Einladungs-Link geht auch */
     const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/0/g, 'O').replace(/1/g, 'I');
     if (![18, 26, 6 + SECRET_LEN].includes(clean.length) || !/^[A-Z2-9]+$/.test(clean)) return null;
     return { pair: clean.slice(0, 6), secret: clean.slice(6) };
@@ -97,6 +98,7 @@
     /* 3.75.0 (B9, Zweitprüfung 17.12.2026): Auch wer den Code verschickt, teilt erst nach „Ist das dein Schatz?“ – der Code könnte
        bei jemand anderem gelandet sein. Bestehende Paare haben kein check und bleiben, wie sie sind. */
     forgetPairBound();
+    delete P().pairOld;
     P().partner = { pair: r.pair, token: r.token, secret, role: 'a', joined: false, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null; return P().partner;
   }
@@ -106,6 +108,7 @@
     /* 3.75.0 (B9, Fachprüfung 17.12.2026): Ein Code kann von jedem stammen. Beim Beitritt geht nur dein Name raus; Jahrestage, Geburtstag,
        Vorlieben und Familiendaten erst, wenn du den Namen deines Gegenübers bestätigt hast (check, siehe offerCheck). */
     forgetPairBound();
+    delete P().pairOld;
     P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null;
     await send({ t: 'hello', name: S().sender });
@@ -196,6 +199,7 @@
     if (!ok) { await leavePair(); return; }
     const held = p.held; delete p.check; delete p.held; p.name = ''; L.save();
     if (held) { try { await handleIncoming(Object.assign(held, { t: 'hello' }), Date.now()); } catch (e) {} } /* wie ein erstes Hallo: übernehmen, eigene Angaben schicken */
+    if (window.LZRI && window.LZRI.verbunden) { try { window.LZRI.verbunden(); } catch (e) {} } /* 3.79.0: Antwort auf die Frage des Tages, die auf die Verbindung gewartet hat */
     L.save(); renderAll(); if (window.LZC) window.LZC.celebrate(P().partner && P().partner.name);
     if (window.LZX && window.LZX.syncSoon) window.LZX.syncSoon(); /* Futterstand ging vorher nicht raus */
     if (heldBack) { heldBack = false; setTimeout(() => L.toast('Was du vor dem Bestätigen senden wolltest, ist noch nicht raus – bitte jetzt nochmal senden.'), 1500); }
@@ -266,7 +270,12 @@
       if (news) { L.save(); renderAll(); }
       else if (r.joined !== undefined && !light) renderAll();
     } catch (e) {
-      if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetPairBound(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
+      const offen = P().partner;
+      if (e.status === 401 && offen && offen.role === 'a' && !offen.joined) { /* 3.79.0: Einladung nie angenommen und beim Dienst nach 48 h gelöscht – vorher hieß es „… hat die Verbindung getrennt“ */
+        P().partner = null; forgetPairBound(); P().pairOld = 1; P().pairSnooze = 0; L.save();
+        if (document.querySelector('#sheet [data-qr]')) L.closeSheet();
+        renderAll(); L.toast('Dein Einladungs-Link gilt nicht mehr. Schick einfach einen neuen 💌');
+      } else if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetPairBound(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
     } finally { pulling = false; }
   }
   async function handleIncoming(obj, created) {
@@ -888,21 +897,24 @@
   }
 
   /* ---------- Koppel-Oberfläche ---------- */
-  function pairSheet() {
+  function pairSheet(art) { /* art (3.79.0): 'qr' = nebeneinander, Code zuerst; sonst Link zuerst */
     if (!subtle) return L.toast('Dieser Browser kann nicht sicher verschlüsseln (kein HTTPS).');
     if (!RELAY) return L.toast('Partner-Verbindung ist in dieser Version noch nicht freigeschaltet.');
     const p = P().partner;
     if (p && p.pair) {
-      const code = fmtCode(p.pair, p.secret);
-      L.openSheet('<h3>💞 Partner-Verbindung</h3>' +
+      const code = fmtCode(p.pair, p.secret), nm = L.esc(S().receiver), qr = art === 'qr';
+      const qrHtml = p.joined ? '' : '<p class="about" style="margin-bottom:10px;font-size:17px"><b>' + nm + '</b> hält die normale Handy-Kamera auf diesen Code. Wer die App schon hat, tippt dort auf <b>„📷 Code scannen“</b>.</p><div class="qr-wrap"><div class="qr" data-qr="' + L.esc(pairLink()) + '"></div>' + ['', '', '', '', ''].map((_, i) => '<span class="qr-b" style="--d:' + (i * -1.4) + 's;filter:hue-rotate(' + (i * 70) + 'deg) saturate(1.4)">🦋</span>').join('') + '</div><div class="paircode">' + code + '</div><div class="row wrap"><button class="pill-btn small" data-copy>Code kopieren</button></div>';
+      const wait = '<div class="pair-wait">🦋 Warte auf ' + nm + ' …</div>', link = '<button class="pill-btn' + (qr ? '' : ' primary') + '" data-link' + (qr ? '' : ' style="width:100%"') + '>Link schicken ↗</button>';
+      L.openSheet('<h3>' + (p.joined ? '💞 Partner-Verbindung' : qr ? '✨ Dein Code für ' + nm : '💌 Lade ' + nm + ' ein') + '</h3>' +
         (p.joined ? '<p class="about" style="margin-bottom:12px">Verbunden mit <b>' + L.esc(partnerName()) + '</b>' + (p.since ? ' seit ' + L.fmtDate(new Date(p.since)) : '') + '. Botschaften, Gutscheine und Gleichklang-Spiele laufen jetzt direkt zwischen euren Apps – verschlüsselt, ohne Konto.</p>'
-          : '<p class="about" style="margin-bottom:10px;font-size:17px"><b>' + L.esc(S().receiver) + '</b> öffnet Schmetterlingsfutter, tippt auf <b>„📷 Code scannen“</b> und hält die Kamera auf diesen Code:</p><div class="qr-wrap"><div class="qr" data-qr="' + L.esc(pairLink()) + '"></div>' + ['', '', '', '', ''].map((_, i) => '<span class="qr-b" style="--d:' + (i * -1.4) + 's;filter:hue-rotate(' + (i * 70) + 'deg) saturate(1.4)">🦋</span>').join('') + '</div><div class="paircode">' + code + '</div><div class="pair-wait">🦋 Warte auf ' + L.esc(S().receiver) + ' …</div><p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Nicht nebeneinander? Dann schick den Link.</p>') +
-        '<div class="row wrap">' + (p.joined ? '' : '<button class="pill-btn primary" data-link>Link schicken ↗</button><button class="pill-btn" data-copy>Code kopieren</button><button class="pill-btn ghost small" data-rescan>📷 Lieber den Code von ' + L.esc(S().receiver) + ' scannen</button>') +
+          : qr ? qrHtml + wait + '<p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Nicht nebeneinander? Dann schick den Link.</p>'
+          : '<p class="about" style="margin-bottom:14px;font-size:17px">' + nm + ' tippt auf den Link, trägt eure Namen ein und verbindet. Ohne Konto. Der Link gilt 48 Stunden.</p>' + link + wait + '<p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Du kannst die App inzwischen schließen.</p><details class="pair-manual"><summary>Nebeneinander? Code zeigen</summary>' + qrHtml + '</details>') +
+        '<div class="row wrap" style="margin-top:12px">' + (p.joined ? '' : (qr ? link : '') + '<button class="pill-btn ghost small" data-rescan>📷 Lieber den Code von ' + nm + ' scannen</button>') +
         '<button class="pill-btn ghost danger small" data-leave>Verbindung trennen</button><button class="pill-btn ghost" data-cancel>Schließen</button></div>' +
         '<p class="about" style="font-size:16px;color:var(--text-muted);margin-top:12px">Der Code enthält ein Geheimnis, das nur eure beiden Apps kennen. Der Vermittlungsdienst sieht nur verschlüsselte Daten. „Trennen“ löscht dort alles sofort.</p>', (sh) => {
         sh.querySelector('[data-cancel]').onclick = L.closeSheet;
         if (window.LZN) window.LZN.fillQr(sh);
-        const lk = sh.querySelector('[data-link]'); if (lk) lk.onclick = () => L.shareText('💞 Lass uns Schmetterlingsfutter verbinden! Tipp auf den Link:\n' + pairLink() + '\nCode: ' + code + '\niPhone: erst ' + location.origin + location.pathname + ' in Safari öffnen, über Teilen „Zum Home-Bildschirm“ legen und den Code dort unter Mehr → Partner verbinden eingeben.');
+        const lk = sh.querySelector('[data-link]'); if (lk) lk.onclick = () => L.shareText('💞 Ich möchte mich mit dir in Schmetterlingsfutter verbinden, einer kostenlosen App für uns zwei. Ohne Anmeldung, tipp einfach auf den Link:\n' + pairLink() + '\nDer Link gilt 48 Stunden.'); /* 3.79.0: kurz – was auf dem iPhone zu tun ist, sagt die App dort selbst */
         const cp = sh.querySelector('[data-copy]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(code); L.toast('Code kopiert 📋'); } catch (e) { L.toast(code); } };
         const rs = sh.querySelector('[data-rescan]'); if (rs) rs.onclick = () => { L.closeSheet(); if (window.LZC) window.LZC.scan(); };
         /* Solange der Code offen ist: alle 3 Sekunden nachsehen, ob der Schatz beigetreten ist */
@@ -932,7 +944,9 @@
     catch (e) {
       /* Nachbesserung 2 (17.12.2026): Nach dem Update ersetzt die einladende App einen alten Code sofort – bei „unbekannt“ deshalb um einen neuen bitten */
       const msg = e.code === 'full' ? 'Dieser Code ist schon mit einem anderen Gerät verbunden. Hast du ihn gerade erst bekommen? Dann sollte dein Schatz trennen und dir einen neuen schicken.' : e.code === 'unknown' ? 'Code unbekannt oder abgelaufen (48 h). Bitte deinen Schatz um einen neuen Code.' : e.code === 'same device' ? 'Das ist dein eigener Code.' : e.code === 'update' ? 'Bitte die App deines Schatzes aktualisieren (einmal schließen und neu öffnen) – dann klappt es.' : e.code === 'inviter' ? 'Dieser Code stammt aus einer älteren App-Version und gilt nicht mehr. Bitte deinen Schatz, die App einmal ganz zu schließen und neu zu öffnen – dann zeigt sie einen neuen Code.' : e.status === 429 ? 'Zu viele Versuche. Bitte morgen nochmal.' : (e.message || 'Fehler');
-      L.toast(msg); if (btn) { btn.disabled = false; btn.textContent = 'Beitreten'; }
+      if (!e.status && !paired()) { P().pendingPair = fmtCode(c.pair, c.secret); L.save(); L.toast('Gerade kein Netz. Die App bietet das Verbinden beim nächsten Öffnen wieder an.'); } /* 3.79.0: Einladung nicht verlieren */
+      else L.toast(msg);
+      if (btn) { btn.disabled = false; btn.textContent = 'Beitreten'; }
       return false;
     }
   }
@@ -941,6 +955,7 @@
     const code = decodeURIComponent(m[1]);
     try { history.replaceState(history.state, '', location.pathname); } catch (e) {}
     if (paired()) { L.toast('Du bist schon verbunden. Erst trennen, um neu zu koppeln.'); return; }
+    if (!parseCode(code)) { L.toast(CODE_HINT); return; } /* 3.79.0: abgeschnittener Link */
     P().pendingPair = code; L.save();
     if (S().onboarded) offerPendingPair();
   }
@@ -953,6 +968,7 @@
   /* Direkt nach der Einrichtung einmal anbieten */
   function offerPendingPair() {
     const code = P().pendingPair; if (!code || paired()) return;
+    if (window.LZC && window.LZC.namenFehlen()) { window.LZC.namen(offerPendingPair); return; } /* 3.79.0 */
     if (iosBrowser()) {
       L.openSheet('<h3>📱 Erst auf den Home-Bildschirm</h3><p class="about" style="margin-bottom:10px">Tippe in Safari auf Teilen, dann „Zum Home-Bildschirm“. Starte die App dort und gib diesen Code ein:</p><div class="paircode">' + L.esc(code) + '</div>' +
         '<div class="row wrap"><button class="pill-btn primary" data-copy>Code kopieren</button><button class="pill-btn ghost" data-here>Hier verbinden</button></div>', (sh) => {
@@ -1128,7 +1144,7 @@
         c.innerHTML = head + a.html + '<div class="row wrap zw-foot"><button type="button" class="pill-btn small' + (n ? ' primary' : '') + '" data-go="post">📬 Alles ansehen <span class="badge' + (n ? '' : ' hidden') + '" id="inboxBadge">' + (n > 9 ? '9+' : n) + '</span></button><button type="button" class="pill-btn small ghost" data-bock>🔥 Bock heute?</button></div>';
         bindRows(c, a.list);
       }
-      const pr = c.querySelector('[data-pair]'); if (pr) pr.onclick = pairSheet;
+      const pr = c.querySelector('[data-pair]'); if (pr) pr.onclick = () => pairSheet();
       const bk = c.querySelector('[data-bock]'); if (bk) bk.onclick = () => playDeck('bock');
       c.querySelectorAll('[data-gact]').forEach((b) => { b.onclick = () => { const x = activity()[Number(b.dataset.gact)]; if (x && x.open) x.open(); }; });
       c.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { const deck = deckById(b.dataset.act); if (deck) openDeckFromStatus(deck); }; });
@@ -1142,9 +1158,9 @@
       if (!RELAY || !S().onboarded || (p && p.joined) || snoozed) { pp.classList.add('hidden'); pp.innerHTML = ''; }
       else {
         pp.classList.remove('hidden'); c.classList.add('hidden');
-        pp.innerHTML = '<div class="promo-title">💞 ' + (p ? 'Fast verbunden' : 'Verbindet eure Handys') + '</div>' + pairBenefits() +
+        pp.innerHTML = '<div class="promo-title">💞 ' + (p ? 'Fast verbunden' : s.pairOld ? 'Einladung abgelaufen – schick eine neue' : 'Verbindet eure Handys') + '</div>' + pairBenefits() +
           '<div class="row wrap" style="margin-top:14px;justify-content:flex-start"><button class="pill-btn primary" data-pair>' + (p ? 'Link nochmal schicken' : 'Jetzt verbinden') + '</button><button class="pill-btn ghost" data-later>Später</button></div>';
-        pp.querySelector('[data-pair]').onclick = pairSheet;
+        pp.querySelector('[data-pair]').onclick = () => pairSheet();
         pp.querySelector('[data-later]').onclick = () => { S().pairSnooze = Date.now() + 3 * 864e5; L.save(); renderHomeCards(); };
       }
     }

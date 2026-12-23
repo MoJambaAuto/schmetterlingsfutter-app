@@ -15,10 +15,14 @@
   function celebrate(name) {
     if ($('pairParty')) return;
     const el = document.createElement('div'); el.id = 'pairParty'; el.className = 'party'; el.setAttribute('role', 'status');
+    /* 3.79.0: Nach dem Verbinden geht es gleich weiter – zur Frage des Tages, solange sie hier noch offen ist */
+    const frage = !!(window.LZRI && window.LZRI.offen && window.LZRI.offen());
     const who = name || (P() && P().partnerName()) || S().receiver;
-    el.innerHTML = '<div class="party-card"><div class="party-big">💞</div><h2>Verbunden!</h2><p>Du und ' + esc(who) + ' – ab jetzt landet alles direkt beim anderen.</p><button type="button" class="pill-btn primary" data-ok>Wie schön ✨</button></div>';
+    el.innerHTML = '<div class="party-card"><div class="party-big">💞</div><h2>Verbunden!</h2><p>Du und ' + esc(who) + ' – ab jetzt landet alles direkt beim anderen.</p>' +
+      (frage ? '<button type="button" class="pill-btn primary" data-frage>Eure erste Frage ›</button><button type="button" class="pill-btn ghost" data-ok style="margin-top:10px">Später</button>' : '<button type="button" class="pill-btn primary" data-ok>Wie schön ✨</button>') + '</div>';
     document.body.appendChild(el); L.haptic(30);
     const close = () => { el.classList.add('gone'); setTimeout(() => el.remove(), 400); };
+    const fr = el.querySelector('[data-frage]'); if (fr) fr.onclick = () => { close(); C('pair_frage'); window.LZRI.zeigen(); };
     el.querySelector('[data-ok]').onclick = close; el.onclick = (e) => { if (e.target === el) close(); };
     if (!calm()) {
       for (let i = 0; i < 26; i++) {
@@ -30,27 +34,44 @@
       }
     }
     if (L.spawnHearts) L.spawnHearts(16);
-    setTimeout(() => { if (document.body.contains(el)) close(); }, 6500);
+    setTimeout(() => { if (document.body.contains(el)) close(); }, frage ? 15000 : 6500);
     C('pair_done');
   }
 
   /* ---------- Auswahl: scannen oder zeigen ---------- */
+  /* 3.79.0: Wer mit „Erst mal reinschauen“ gestartet ist, heißt noch „Hase“ und „Darling“. Vor dem Verbinden nach den Namen fragen –
+     sonst fragt das andere Handy „Verbunden mit Hase. Ist das dein Schatz?“. */
+  const namenFehlen = () => S().sender === 'Hase' && S().receiver === 'Darling' && !S().namenOk; /* namenOk: einmal gefragt – wer wirklich so heißt, kommt weiter */
+  function namen(weiter) {
+    if (!namenFehlen()) { weiter(); return; }
+    L.openSheet('<h3>💞 Wie heißt ihr zwei?</h3><div class="field"><label for="nmS">Dein Name</label><input id="nmS" maxlength="18" autocomplete="off"></div><div class="field"><label for="nmR">Name deines Schatzes</label><input id="nmR" maxlength="18" autocomplete="off"></div>' +
+      '<div class="row"><button class="pill-btn ghost" data-cancel>Später</button><button class="pill-btn primary" data-ok>Weiter</button></div>', (sh) => {
+      sh.querySelector('[data-cancel]').onclick = L.closeSheet;
+      sh.querySelector('[data-ok]').onclick = () => {
+        const a = sh.querySelector('#nmS').value.trim(), b = sh.querySelector('#nmR').value.trim(); if (!a || !b) { L.toast('Bitte beide Namen eintragen'); return; }
+        S().sender = a; S().receiver = b; S().namenOk = 1; L.save(); L.renderHeader(); L.closeSheet(); P().renderAll(); weiter();
+      };
+    });
+  }
   function chooser() {
+    if (namenFehlen()) { namen(chooser); return; }
     const name = esc(S().receiver);
-    L.openSheet('<h3>💞 Handys verbinden</h3><p class="about" style="font-size:17px;margin-bottom:12px">Einer zeigt den Code, der andere scannt ihn – fertig. Ohne Konto, verschlüsselt.</p>' +
+    L.openSheet('<h3>💞 Handys verbinden</h3><p class="about" style="font-size:17px;margin-bottom:12px">Ohne Konto, verschlüsselt.</p>' +
+      '<button type="button" class="pair-choice" data-invite><span class="pc-i">💌</span><span class="pc-b"><b>Einladung schicken</b><small>Per Link, z. B. in WhatsApp. ' + name + ' braucht die App noch nicht</small></span></button>' +
       '<button type="button" class="pair-choice" data-scan><span class="pc-i">📷</span><span class="pc-b"><b>Code scannen</b><small>' + name + ' zeigt den Code in der App</small></span></button>' +
-      '<button type="button" class="pair-choice" data-show><span class="pc-i">✨</span><span class="pc-b"><b>Meinen Code zeigen</b><small>' + name + ' scannt ihn mit der App</small></span></button>' +
-      '<details class="pair-manual"><summary>Code lieber eintippen</summary><div class="field" style="margin-top:10px"><input id="pf-code" maxlength="40" placeholder="ABCDEF-GHJKL-MNPQR-STUVW-XYZ234-…" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code"></div><button class="pill-btn" data-join>Beitreten</button></details>' +
+      '<button type="button" class="pair-choice" data-show><span class="pc-i">✨</span><span class="pc-b"><b>Meinen Code zeigen</b><small>Ihr sitzt gerade nebeneinander</small></span></button>' +
+      '<details class="pair-manual"><summary>Code oder Link eingeben</summary><div class="field" style="margin-top:10px"><input id="pf-code" maxlength="200" placeholder="ABCDEF-GHJKL-MNPQR-STUVW-XYZ234-…" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code"></div><button class="pill-btn" data-join>Beitreten</button></details>' +
       '<div class="row" style="margin-top:12px"><button class="pill-btn ghost" data-cancel>Später</button></div>', (sh) => {
       sh.querySelector('[data-cancel]').onclick = L.closeSheet;
       sh.querySelector('[data-scan]').onclick = () => { L.closeSheet(); scan(); };
+      sh.querySelector('[data-invite]').onclick = (e) => show(e.currentTarget, 'link');
       sh.querySelector('[data-show]').onclick = (e) => show(e.currentTarget);
       sh.querySelector('[data-join]').onclick = (e) => { const v = sh.querySelector('#pf-code').value; P().doJoin(v, e.currentTarget); };
     });
   }
-  async function show(btn) {
+  async function show(btn, art) { /* art 'link' (3.79.0): Einladung zum Verschicken, sonst QR-Code für nebeneinander */
     if (btn) { btn.disabled = true; }
-    try { await P().createPair(); L.closeSheet(); P().renderAll(); P().pairSheet(); C('pair_show'); }
+    try { await P().createPair(); L.closeSheet(); P().renderAll(); P().pairSheet(art === 'link' ? 'link' : 'qr'); C(art === 'link' ? 'pair_invite' : 'pair_show'); }
     catch (e) { if (btn) btn.disabled = false; L.toast('Keine Verbindung zum Dienst – ' + (navigator.onLine ? 'später nochmal' : 'du bist offline')); }
   }
 
@@ -134,7 +155,7 @@
     if (root) { root.remove(); root = null; } document.documentElement.classList.remove('cam-open');
   }
   function typeSheet() {
-    L.openSheet('<h3>⌨️ Code eintippen</h3><div class="field"><label for="pf-code2">Code von ' + esc(S().receiver) + '</label><input id="pf-code2" maxlength="40" placeholder="ABCDEF-GHJKL-MNPQR-STUVW-XYZ234-…" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>' +
+    L.openSheet('<h3>⌨️ Code eintippen</h3><div class="field"><label for="pf-code2">Code von ' + esc(S().receiver) + '</label><input id="pf-code2" maxlength="200" placeholder="ABCDEF-GHJKL-MNPQR-STUVW-XYZ234-…" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>' +
       '<div class="row"><button class="pill-btn ghost" data-cancel>Abbrechen</button><button class="pill-btn primary" data-join>Beitreten</button></div>', (sh) => {
       sh.querySelector('[data-cancel]').onclick = L.closeSheet;
       sh.querySelector('[data-join]').onclick = (e) => P().doJoin(sh.querySelector('#pf-code2').value, e.currentTarget);
@@ -147,13 +168,33 @@
     const step = document.querySelector('.ob-step[data-step="4"]'); if (!step) return;
     const pending = S().pendingPair;
     const body = step.querySelector('.ob-pair-body');
-    if (pending) body.innerHTML = '<p class="about" style="font-size:18px">✅ Einladung von ' + esc(S().receiver || 'deinem Schatz') + ' erkannt. Nach „Los geht’s“ seid ihr verbunden.</p>';
-    const fin = $('obFinish'); if (fin) fin.textContent = pending ? 'Los geht’s ❤' : 'Später verbinden';
+    /* 3.79.0: Name aus dem Eingabefeld (vorher stand hier der Vorgabename „Darling“) und gleich hier verbinden statt in einem weiteren Fenster.
+       Der Link kann von jedem stammen (3.75.0, B9): Wir behaupten nicht, er komme vom Schatz. „Ist das dein Schatz?“ kommt danach wie bisher. */
+    if (pending) {
+      const nm = esc(($('obReceiver') && $('obReceiver').value.trim()) || 'dein Schatz');
+      body.innerHTML = '<p class="about" style="font-size:18px;margin-bottom:14px">Du hast einen Verbindungs-Link geöffnet. Verbinde nur, wenn ihn dir <b>' + nm + '</b> geschickt hat.</p><button type="button" class="pill-btn primary" id="obPairJoin" style="width:100%;margin-bottom:14px">Verbinden und starten ❤</button>';
+      $('obPairJoin').onclick = () => { const code = S().pendingPair; S().pendingPair = null; L.save(); $('obFinish').click(); C('pair_ob_join'); setTimeout(() => P().doJoin(code), 300); };
+    }
+    const fin = $('obFinish'); if (fin) fin.textContent = pending ? 'Ohne Verbinden starten' : 'Später verbinden';
   }
-  const ps = $('obPairScan'), pw = $('obPairShow');
+  /* 3.79.0: Wer über eine Einladung kommt, sieht das sofort und richtet nur das Nötigste ein (Namen, verbinden) */
+  function obEingeladen() {
+    const ob = $('onboarding'), step = document.querySelector('.ob-step[data-step="0"]'); if (!ob || !step || S().onboarded || !S().pendingPair || $('obInvite')) return;
+    ob.classList.add('ob-invited');
+    const ios = P().iosBrowser && P().iosBrowser(), box = document.createElement('div'); box.id = 'obInvite'; box.className = 'ob-invite';
+    box.innerHTML = '<b>💌 Du bist eingeladen</b><p>Nur noch eure zwei Namen, dann verbindet ihr eure Handys.</p>' +
+      (ios ? '<p class="ob-ios">📱 <b>iPhone:</b> Am besten zuerst in Safari auf Teilen, dann „Zum Home-Bildschirm“. Die App dort öffnen und den Code eingeben. Oder einfach hier weitermachen.</p><button type="button" class="pill-btn small" data-copy>Code kopieren</button>' : '');
+    const cp = box.querySelector('[data-copy]'); if (cp) cp.onclick = async () => { const c = S().pendingPair; try { await navigator.clipboard.writeText(c); L.toast('Code kopiert 📋'); } catch (e) { L.toast(c); } };
+    step.insertBefore(box, step.firstChild); C('pair_ob_invited');
+  }
+  obEingeladen();
+  /* „Ohne Verbinden starten“: Einladung hier nicht noch einmal als Fenster anbieten (der Link gilt weiter). Läuft vor dem Klick-Handler von app.js. */
+  const of = $('obFinish'); if (of) of.addEventListener('click', () => { if (!S().onboarded && S().pendingPair) { S().pendingPair = null; L.save(); } }, true);
+  const ps = $('obPairScan'), pw = $('obPairShow'), pi = $('obPairInvite');
+  if (pi) pi.onclick = () => { S().obPairChoice = 'link'; $('obFinish').click(); setTimeout(() => show(null, 'link'), 450); };
   if (ps) ps.onclick = () => { S().obPairChoice = 'scan'; $('obFinish').click(); setTimeout(scan, 450); };
   if (pw) pw.onclick = () => { S().obPairChoice = 'show'; $('obFinish').click(); setTimeout(() => show(), 450); };
   document.querySelectorAll('#onboarding [data-next]').forEach((b) => b.addEventListener('click', () => setTimeout(obStep, 30)));
 
-  window.LZC = { celebrate, chooser, scan, show, codeFrom, closeScan: close };
+  window.LZC = { celebrate, namen, namenFehlen, chooser, scan, show, codeFrom, closeScan: close };
 })();

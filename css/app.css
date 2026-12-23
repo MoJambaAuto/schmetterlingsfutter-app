@@ -680,6 +680,12 @@ html.cam-open, html.cam-open body { overflow:hidden; }
 .pair-choice:active { transform:scale(.98); }
 .pair-manual { margin:6px 0 4px; font-size:16px; color:var(--text-soft); }
 .pair-manual summary { cursor:pointer; padding:6px 0; }
+/* 3.79.0: Einstieg über eine Einladung */
+.ob-invite { width:100%; text-align:left; border:1.5px solid var(--accent-2); border-radius:var(--radius-s); background:var(--glass); padding:14px 16px; margin:0 0 16px; font-size:17px; line-height:1.4; }
+.ob-invite > b { font-family:var(--serif); font-size:20px; font-weight:400; }
+.ob-invite p { margin:4px 0 0; color:var(--text-soft); }
+.ob-invite .ob-ios { margin:10px 0; }
+.ob-invited #obPeek, .ob-invited #obDots i:nth-child(3), .ob-invited #obDots i:nth-child(4) { display:none; }
 .ob-pair-title { font-family:var(--serif); font-size:24px; text-align:center; margin:4px 0 12px; }
 .qr-wrap { position:relative; width:max-content; margin:6px auto 4px; padding:22px; }
 .qr-b { position:absolute; left:50%; top:50%; font-size:26px; offset-path:none; animation:qrOrbit 7s linear infinite; animation-delay:var(--d); }
