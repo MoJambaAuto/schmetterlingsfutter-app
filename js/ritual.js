@@ -93,6 +93,8 @@
     L.toast('🦋 ' + n + ' Tage Flugserie! Ihr zwei seid ein eingespieltes Team.'); C('ri_meile_' + n);
     if (window.LZWS) window.LZWS.meile(n); /* 3.77.0: Weitersagen-Karte, höchstens zweimal (js/weitersagen.js) */
   }
+  /* 3.78.0: schöner Moment (Mo 23.12.2026) – js/weitersagen.js bittet danach hier und da um eine Bewertung, nur in der Play-App */
+  const schoen = () => { try { if (window.LZWS && window.LZWS.moment) window.LZWS.moment(); } catch (e) { /* die Bitte darf nie etwas anderes aufhalten */ } };
 
   /* ---------- Senden (mit Nachholen, falls gerade kein Netz oder noch nicht bestätigt) ---------- */
   async function sendeMeine(d) {
@@ -148,7 +150,7 @@
     x.q = f.t; x.me = { a, at: Date.now(), local: !linked() }; L.save(); C('ri_antwort');
     L.haptic(15);
     if (x.them) { L.spawnHearts(12); C('ri_beide'); }
-    render(); sendeMeine(d).then(render); feiern(serie());
+    render(); sendeMeine(d).then(render); feiern(serie()); if (x.them) schoen();
   }
   function weitergeben() {
     const name = them(), d = L.todayKey(), x = R().days[d]; if (!x || !x.me) return;
@@ -158,7 +160,7 @@
       sh.querySelector('[data-cancel]').onclick = L.closeSheet;
       sh.querySelector('[data-ok]').onclick = () => {
         const a = sh.querySelector('#riB').value.trim().slice(0, MAX_A); if (a.length < 2) { L.toast('Ein paar Worte bitte.'); return; }
-        x.them = { a, at: Date.now(), q: x.q, local: true }; L.save(); C('ri_weiter'); L.closeSheet(); L.spawnHearts(12); render(); feiern(serie());
+        x.them = { a, at: Date.now(), q: x.q, local: true }; L.save(); C('ri_weiter'); L.closeSheet(); L.spawnHearts(12); render(); feiern(serie()); schoen();
       };
     });
   }
@@ -172,7 +174,7 @@
       x.them = { a, q: String(obj.q || '').slice(0, 300), at: created || Date.now() }; if (!x.q) x.q = x.them.q;
       const s = P.P(); s.inbox.push({ id: 'ri' + d + Math.random().toString(36).slice(2, 6), t: 'ritual', d, text: x.me ? 'Antwort ansehen' : 'beantwortet – du bist dran', at: created || Date.now(), read: false });
       L.toast(x.me ? '✨ ' + P.partnerName() + ' hat auch geantwortet – Antworten ansehen' : '⏱️ ' + P.partnerName() + ' hat die Frage des Tages beantwortet – du bist dran'); L.haptic(20);
-      L.save(); setTimeout(() => { render(); if (x.me) feiern(serie()); }, 0); return true;
+      L.save(); setTimeout(() => { render(); if (x.me) { feiern(serie()); schoen(); } }, 0); return true;
     });
     P.inboxType('ritual', { icon: '⏱️', open: () => { L.showView('home'); render(); setTimeout(() => { const c = $('ritualCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); const ta = $('riA'); if (ta) ta.focus(); }, 80); } });
   }
@@ -206,7 +208,7 @@
   function kapselOffen(m) { return !m.auf || Date.now() >= m.auf; }
   function kapselOeffnen(m) {
     if (!kapselOffen(m)) { L.toast('🔒 Noch verschlossen – öffnet sich ' + fmtAuf(m.auf)); return; }
-    L.showView('home'); L.showMessage({ text: m.x || '', own: true, incoming: true, mid: m.id }, '⏳ Zeitkapsel von ' + them()); L.spawnHearts(14); C('ka_open');
+    L.showView('home'); L.showMessage({ text: m.x || '', own: true, incoming: true, mid: m.id }, '⏳ Zeitkapsel von ' + them()); L.spawnHearts(14); C('ka_open'); schoen();
   }
   if (P && P.on) {
     P.on('kapsel', (obj, created) => {
@@ -259,7 +261,7 @@
     c.innerHTML = '<div class="eyebrow" style="margin:0 0 6px">🎁 Wochenend-Mission</div><div class="ri-q" style="font-size:19px">' + m[0] + ' ' + esc(m[1]) + '</div>' +
       '<div class="row wrap" style="justify-content:flex-start;margin-top:10px">' + (erledigt ? '<span class="ri-done" style="margin:0">✓ Geschafft – schön!</span>' : '<button type="button" class="pill-btn small primary" data-m>Los geht’s</button><button type="button" class="pill-btn small ghost" data-md>Erledigt ✓</button>') + '</div>';
     const b = c.querySelector('[data-m]'); if (b) b.onclick = m[2];
-    const e = c.querySelector('[data-md]'); if (e) e.onclick = () => { R().missionDone = wk; L.save(); C('wm_done'); L.spawnHearts(10); missionCard(); };
+    const e = c.querySelector('[data-md]'); if (e) e.onclick = () => { R().missionDone = wk; L.save(); C('wm_done'); L.spawnHearts(10); missionCard(); schoen(); };
   }
 
   /* ---------- Kachel „Zeitkapsel“ in Schicken ---------- */

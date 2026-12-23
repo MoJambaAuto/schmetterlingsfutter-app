@@ -297,10 +297,13 @@
   function refreshOutside() { if (G()) G().renderHub(); if (P()) P().renderAll(); }
 
   /* ---------- Ende: Sieger, Einsatz, Anstoß ohne Handy ---------- */
+  /* 3.78.0: schöner Moment (Mo 23.12.2026) – js/weitersagen.js bittet danach hier und da um eine Bewertung, nur in der Play-App */
+  const schoen = () => { try { if (window.LZWS && window.LZWS.moment) window.LZWS.moment(); } catch (e) { /* die Bitte darf nie etwas anderes aufhalten */ } };
   function finish(g) {
-    if (g.kind === 'wer') { if (!g.finished) { g.finished = true; C('g2_done:wer'); L.save(); } return; } // kein Sieger: Das Ergebnis steht schon auf dem Bildschirm
+    if (g.kind === 'wer') { if (!g.finished) { g.finished = true; C('g2_done:wer'); L.save(); schoen(); } return; } // kein Sieger: Das Ergebnis steht schon auf dem Bildschirm
     if ((g.kind === 'quiz' || g.kind === 'kenn') && !qzEnd[g.id]) return; // erst nach der letzten Auflösung
     C('g2_done:' + g.kind); if (g.finished) return; g.finished = true; L.save();
+    if (!(g.mode === 'relay' && g.winner && g.winner !== 'draw' && g.winner !== g.me)) schoen(); /* nicht nach einer Niederlage über zwei Handys */
     setTimeout(() => {
       if (!$('g2Screen')) return;
       const w = g.winner; const draw = !w || w === 'draw';

@@ -1044,7 +1044,8 @@
   /* Öffnen – gleiche Wege wie früher im Postfach-Fenster */
   function openItem(m) {
     const s = P(); if (!m) return; m.read = true; L.save(); L.closeSheet();
-    if (m.t === 'msg') { L.showView('home'); L.showMessage({ text: m.text, own: true, incoming: true, re: m.re, mid: m.id }, 'Von ' + partnerName() + ' für dich'); L.spawnHearts(10); }
+    if (m.t === 'msg') { L.showView('home'); L.showMessage({ text: m.text, own: true, incoming: true, re: m.re, mid: m.id }, 'Von ' + partnerName() + ' für dich'); L.spawnHearts(10);
+      try { if (window.LZWS && window.LZWS.moment) window.LZWS.moment(); } catch (e) { /* 3.78.0: schöner Moment (Mo 23.12.2026) – js/weitersagen.js bittet danach hier und da um eine Bewertung, nur in der Play-App; darf nie etwas aufhalten */ } }
     else if (m.t === 'coupon') { L.showView('wishes'); L.showSub('wishes', 'coupons'); }
     else if (m.t === 'match') { const deck = deckById(m.deck); if (deck) { const rec = s.matches[deck.id]; const iv = (s.invites || {})[deck.id]; if (rec && rec.mode === 'relay' && (m.ready || !iv || !iv.sd || iv.sd === rec.sd) && (!deck.daily || rec.date.slice(0, 10) === L.todayKey())) { showResults(deck, rec); refreshMatches(deck, rec, true).catch(() => {}); } else playDeck(deck.id); } }
     else if (inboxTypes[m.t] && inboxTypes[m.t].open) inboxTypes[m.t].open(m);
