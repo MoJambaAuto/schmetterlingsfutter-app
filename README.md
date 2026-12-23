@@ -47,6 +47,6 @@ Kennung; die Partner-App spielt den Jingle aus dem eigenen Bestand. Melodien: Ei
 
 ## Würfelwiese als eigene Seite (`/wuerfelwiese/`)
 Browser-Fassung des Würfelspiels, zugleich Werbung für die App. Spiel, Regeln und Würfel kommen unverändert aus `js/spiele2.js`;
-eigen sind nur `wuerfelwiese/`, `js/wuerfelwiese.js`, `js/wuerfelwiese-start.js` und `css/wuerfelwiese.css`.
-Wer `js/spiele2.js` ändert, lässt danach `node test/wuerfelwiese-e2e.mjs` laufen. Geräte mit installierter App sehen Änderungen
+eigen sind nur `wuerfelwiese/`, `js/wuerfelwiese*.js` und `css/wuerfelwiese.css`. Zwei Handys laufen über `js/echtzeit.js` und den Relay (Einladung per Link).
+Wer `js/spiele2.js` ändert, oder `js/echtzeit.js` ändert, lässt danach `node test/wuerfelwiese-e2e.mjs` und `node test/wuerfelwiese-zwei-e2e.mjs` laufen. Geräte mit installierter App sehen Änderungen
 an der Seite erst nach der nächsten Versionserhöhung (Service Worker).

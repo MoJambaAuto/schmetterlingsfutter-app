@@ -56,3 +56,11 @@ body.ww { display:block; min-height:100%; height:auto; overflow:auto; background
 /* Gutscheine gibt es nur in der Haupt-App; hier steht der Einsatz einfach im Ergebnis */
 .ww .g2-end [data-coupon] { display:none; }
 @media (prefers-reduced-motion: reduce) { .ww .sf-logo * { animation:none; } }
+
+/* Zwei Handys: Einladung und Verbindung */
+#wwPaar { text-align:center; }
+#wwPaar h2 { font-family:var(--serif); font-weight:700; font-size:28px; line-height:1.2; margin:0 0 6px; overflow-wrap:anywhere; }
+.ww-ein { display:block; text-align:left; font-size:17px; font-weight:700; margin-top:12px; }
+.ww-ein input { display:block; width:100%; min-height:52px; margin-top:6px; padding:0 14px; border-radius:14px; border:1.5px solid var(--accent-2); background:rgba(255,255,255,.08); color:var(--text); font:700 19px var(--sans); }
+.ww-warte { display:flex; align-items:center; justify-content:center; gap:12px; margin:18px 0 6px; font-size:19px; font-weight:700; }
+.ww-link { min-height:48px; padding:0 12px; margin-top:4px; border:0; background:none; color:var(--text-soft); font:700 17px var(--sans); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }

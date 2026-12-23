@@ -1,7 +1,7 @@
 /* Würfelwiese als eigene Seite (/wuerfelwiese/, 23.12.2026)
    Mo 13.12.2026: das Spiel „einfach wie ein Modul aus der App“ nehmen, „ohne irgendwas doppelt zu bauen“.
    Das Spiel selbst (Regeln, Würfel, Gestaltung) kommt unverändert aus js/spiele2.js. Diese Datei stellt nur bereit, was
-   spiele2.js sonst von js/app.js bekommt. Sie muss VOR spiele2.js geladen werden, js/wuerfelwiese-start.js danach.
+   spiele2.js sonst von js/app.js bekommt. Reihenfolge: diese Datei, wuerfelwiese-netz.js, echtzeit.js, spiele2.js, wuerfelwiese-start.js.
    Eigener Speicherplatz „wuerfelwiese.v1“: Die Daten der Haupt-App auf derselben Adresse bleiben unberührt. */
 (function () {
   'use strict';
@@ -12,7 +12,9 @@
   if (typeof S !== 'object' || Array.isArray(S)) S = {};
   S.sender = String(S.sender || ''); S.receiver = String(S.receiver || '');
   S.inbox = []; S.coupons = [];
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* privater Modus: Spiel läuft, nur ohne Merken */ } };
+  /* Android-App: zusätzlich in den Geräte-Einstellungen sichern – localStorage schreibt verzögert und verliert sonst den letzten Zug */
+  const prefs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
+  const save = () => { const t = JSON.stringify(S); try { localStorage.setItem(KEY, t); } catch (e) { /* privater Modus: Spiel läuft, nur ohne Merken */ } if (prefs) prefs.set({ key: KEY, value: t }).catch(() => {}); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   let toastT = 0;
@@ -26,10 +28,19 @@
       document.body.appendChild(h); setTimeout(() => h.remove(), 4200);
     }
   }
+  function closeSheet() { const d = $('wwSheet'); if (d) d.remove(); }
   window.LUZIFER_DATA = {};
   window.LZ = {
     S, save, esc, toast, haptic, spawnHearts,
-    /* spiele2.js öffnet nur für ein neues Spiel ein Fenster (Revanche). Hier geht es ohne Rückfrage mit denselben Namen und demselben Einsatz weiter. */
-    openSheet: () => window.WW.start(true), closeSheet: () => {}
+    /* spiele2.js öffnet nur für ein neues Spiel ein Fenster (Spielweise und Einsatz). Beides steht hier schon fest: Das Fenster wird
+       unsichtbar ausgefüllt und bestätigt, damit das Spiel genauso angelegt und angekündigt wird wie in der Haupt-App. */
+    openSheet(html, onMount) {
+      closeSheet(); const d = document.createElement('div'); d.id = 'wwSheet'; d.hidden = true; d.innerHTML = html; document.body.appendChild(d); onMount(d);
+      const w = window.WW.wahl();
+      d.querySelector('[data-m="' + w.modus + '"]').click();
+      if (w.einsatz) { d.querySelector('[data-own]').click(); d.querySelector('#g2Own').value = w.einsatz; }
+      d.querySelector('[data-go]').click();
+    },
+    closeSheet
   };
 })();

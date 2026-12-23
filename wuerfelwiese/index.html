@@ -2,10 +2,10 @@
 <html lang="de" data-theme="nacht">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://schmetterlingsfutter-relay.mojamba-automation.workers.dev wss://schmetterlingsfutter-relay.mojamba-automation.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Würfelwiese – kostenloses Würfelspiel zu zweit</title>
-<meta name="description" content="Würfelwiese: das Würfelspiel zu zweit direkt im Browser. 5 Würfel, 13 Kombinationen, ein Liebesdienst als Einsatz. Kostenlos, ohne Konto, ohne Installation.">
+<meta name="description" content="Würfelwiese: das Würfelspiel zu zweit direkt im Browser. 5 Würfel, 13 Kombinationen, ein Liebesdienst als Einsatz. An einem Handy oder live auf zwei Handys. Kostenlos, ohne Konto, ohne Installation.">
 <link rel="canonical" href="https://app.schmetterlingsfutter.de/wuerfelwiese/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="de_DE">
@@ -52,24 +52,27 @@
 <h1>Würfelwiese</h1>
 <div class="ww-dice" id="wwDice" aria-hidden="true"></div>
 </header>
+<section class="card ww-card hidden" id="wwPaar"></section>
 <form class="card ww-card" id="wwForm" autocomplete="off">
 <button type="button" class="pill-btn primary ww-go hidden" id="wwResume">▶ Weiterspielen</button>
 <div class="ww-names">
-<label><span class="ww-dot a"></span>Name 1<input id="wwA" maxlength="14" enterkeyhint="next"></label>
-<label><span class="ww-dot b"></span>Name 2<input id="wwB" maxlength="14" enterkeyhint="done"></label>
+<label><span class="ww-dot a"></span>Dein Name<input id="wwA" maxlength="14" enterkeyhint="next"></label>
+<label><span class="ww-dot b"></span>Dein Schatz<input id="wwB" maxlength="14" enterkeyhint="done"></label>
 </div>
 <fieldset><legend>Wer verliert, schenkt …</legend><div class="chips" id="wwPrize"></div></fieldset>
-<button type="submit" class="pill-btn primary ww-go" id="wwStart">🎲 Los geht’s</button>
-<a class="pill-btn ww-go" href="../">📱📱 Auf zwei Handys spielen</a>
+<button type="submit" class="pill-btn primary ww-go" id="wwStart">📱 An einem Handy</button>
+<button type="button" class="pill-btn primary ww-go" id="wwZwei">📱📱 Auf zwei Handys</button>
 </form>
-<a class="ww-app" href="https://schmetterlingsfutter.de/?utm_source=wuerfelwiese">
+<a class="ww-app" id="wwApp" href="https://schmetterlingsfutter.de/?utm_source=wuerfelwiese" target="_blank" rel="noopener">
 <img src="../icons/icon-192.png" width="56" height="56" alt="">
 <span><b>Schmetterlingsfutter</b>Aus Handy-Zeit wird Zweisamkeit!</span><i aria-hidden="true">›</i>
 </a>
-<footer class="ww-foot"><button type="button" id="wwShare">Freunde einladen</button><a href="../privacy.html">Impressum &amp; Datenschutz</a></footer>
+<footer class="ww-foot"><button type="button" id="wwShare">Freunde einladen</button><a href="https://app.schmetterlingsfutter.de/datenschutz-wuerfelwiese.html" target="_blank" rel="noopener">Impressum &amp; Datenschutz</a></footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="../js/wuerfelwiese.js"></script>
+<script src="../js/wuerfelwiese-netz.js"></script>
+<script src="../js/echtzeit.js"></script>
 <script src="../js/spiele2.js"></script>
 <script src="../js/wuerfelwiese-start.js"></script>
 </body>
