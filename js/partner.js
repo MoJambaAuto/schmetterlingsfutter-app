@@ -111,7 +111,7 @@
     delete P().pairOld;
     P().partner = { pair: c.pair, token: r.token, secret: c.secret, role: 'b', joined: true, name: '', since: new Date().toISOString(), check: 1 };
     L.save(); keys = null;
-    await send({ t: 'hello', name: S().sender });
+    await send({ t: 'hello', name: S().sender }, true); /* 3.80.0: stupst die einladende App an, falls dort Mitteilungen an sind */
     return P().partner;
   }
   /* 3.75.0 (MV-04, Fachprüfung 16./17.12.2026): Trennen ohne Netz. Bisher löschte die App den Zugang auch dann, wenn der Dienst
@@ -215,7 +215,7 @@
   /* Nachbesserung 2: Botschaft, Foto, Gutschein, Geschenk oder Jingle vor dem Ja blieben hier – nach dem Ja daran erinnern (Spielzüge holt
      die App selbst nach) */
   const USER_SENT = { msg: 1, pic: 1, coupon: 1, gift: 1, jingle: 1 }; let heldBack = false;
-  async function send(obj) {
+  async function send(obj, stups) { /* stups (3.80.0): auch eine sonst stille Nachricht darf anstupsen – nur für das Hallo beim Beitreten */
     if (!paired()) throw new Error('Nicht verbunden');
     const unsure = !!P().partner.check;
     /* Nachbesserung 2 (Zweitprüfung Runde 2, 17.12.2026): Bis zu deinem „Ja, stimmt“ geht außer dem Hallo (Vorname, Spielarten) nichts raus –
@@ -238,9 +238,9 @@
     if (unsure) { const only = {}; HELLO_OK.forEach((k) => { if (obj[k] !== undefined) only[k] = obj[k]; }); obj = only; } /* Nachbesserung 3: Positivliste zuletzt */
     const at = Date.now();
     const body = await encrypt(Object.assign({ at }, obj));
-    const quiet = QUIET[obj.t] || obj.live === true; /* 3.47.0: Live-Züge im offenen Spiel */
+    const quiet = (QUIET[obj.t] && !stups) || obj.live === true; /* 3.47.0: Live-Züge im offenen Spiel */
     const res = await post('/msg/send', quiet ? { body, quiet: true } : { body });
-    if (!quiet) { noteSent(obj, at); window.LZS && window.LZS.count('send:' + obj.t); }
+    if (!quiet && obj.t !== 'hello') { noteSent(obj, at); window.LZS && window.LZS.count('send:' + obj.t); }
     // jede Geste an den Schatz ist Futter für den gemeinsamen Schmetterling
     if (window.LZX && !quiet && obj.t !== 'hello' && obj.t !== 'matchdone') { try { window.LZX.feed(obj.t); } catch (e) {} }
     return res;
@@ -272,7 +272,7 @@
     } catch (e) {
       const offen = P().partner;
       if (e.status === 401 && offen && offen.role === 'a' && !offen.joined) { /* 3.79.0: Einladung nie angenommen und beim Dienst nach 48 h gelöscht – vorher hieß es „… hat die Verbindung getrennt“ */
-        P().partner = null; forgetPairBound(); P().pairOld = 1; P().pairSnooze = 0; L.save();
+        pushLocalOff(); P().partner = null; forgetPairBound(); P().pairOld = 1; /* 3.80.0: Abo gehörte zu dieser Einladung */ P().pairSnooze = 0; L.save();
         if (document.querySelector('#sheet [data-qr]')) L.closeSheet();
         renderAll(); L.toast('Dein Einladungs-Link gilt nicht mehr. Schick einfach einen neuen 💌');
       } else if (e.status === 401) { /* Paar wurde vom Partner getrennt */ pushLocalOff(); P().partner = null; forgetPairBound(); L.save(); if (window.LZFA && window.LZFA.pairChanged) { try { window.LZFA.pairChanged(); } catch (e2) {} } renderAll(); L.toast(partnerName() + ' hat die Verbindung getrennt'); }
@@ -897,6 +897,16 @@
   }
 
   /* ---------- Koppel-Oberfläche ---------- */
+  /* 3.80.0: Bei offener Einladung anbieten, Bescheid zu geben. Gefragt wird erst nach dem Tipp; ohne Mitteilungen bleibt der bisherige Satz. */
+  async function pushSlot(el) {
+    if (!el || !pushSupported() || iosBrowser() || Notification.permission === 'denied') return;
+    if (!(await pushServerKey()) || !document.body.contains(el) || !wartet()) return;
+    const nm = L.esc(S().receiver), an = () => S().push && Notification.permission === 'granted';
+    const fertig = () => { el.innerHTML = '<p class="about" style="font-size:17px;margin:6px 0 10px">🔔 Du bekommst Bescheid, sobald ' + nm + ' beitritt. Du kannst die App schließen.</p>'; };
+    if (an()) { fertig(); return; }
+    el.innerHTML = '<p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Du kannst die App inzwischen schließen. Sollen wir dir sagen, wenn ' + nm + ' beitritt oder dir etwas schickt?</p><button type="button" class="pill-btn" data-push style="width:100%;margin-bottom:12px">🔔 Ja, Bescheid geben</button>';
+    el.querySelector('[data-push]').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; if (await pushOn()) { window.LZS && window.LZS.count('push_einladung'); if (document.body.contains(el)) fertig(); } else if (Notification.permission === 'denied') el.innerHTML = '<p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Ohne Mitteilung siehst du es beim nächsten Öffnen der App.</p>'; else b.disabled = false; };
+  }
   function pairSheet(art) { /* art (3.79.0): 'qr' = nebeneinander, Code zuerst; sonst Link zuerst */
     if (!subtle) return L.toast('Dieser Browser kann nicht sicher verschlüsseln (kein HTTPS).');
     if (!RELAY) return L.toast('Partner-Verbindung ist in dieser Version noch nicht freigeschaltet.');
@@ -908,12 +918,13 @@
       L.openSheet('<h3>' + (p.joined ? '💞 Partner-Verbindung' : qr ? '✨ Dein Code für ' + nm : '💌 Lade ' + nm + ' ein') + '</h3>' +
         (p.joined ? '<p class="about" style="margin-bottom:12px">Verbunden mit <b>' + L.esc(partnerName()) + '</b>' + (p.since ? ' seit ' + L.fmtDate(new Date(p.since)) : '') + '. Botschaften, Gutscheine und Gleichklang-Spiele laufen jetzt direkt zwischen euren Apps – verschlüsselt, ohne Konto.</p>'
           : qr ? qrHtml + wait + '<p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Nicht nebeneinander? Dann schick den Link.</p>'
-          : '<p class="about" style="margin-bottom:14px;font-size:17px">' + nm + ' tippt auf den Link, trägt eure Namen ein und verbindet. Ohne Konto. Der Link gilt 48 Stunden.</p>' + link + wait + '<p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Du kannst die App inzwischen schließen.</p><details class="pair-manual"><summary>Nebeneinander? Code zeigen</summary>' + qrHtml + '</details>') +
+          : '<p class="about" style="margin-bottom:14px;font-size:17px">' + nm + ' tippt auf den Link, trägt eure Namen ein und verbindet. Ohne Konto. Der Link gilt 48 Stunden.</p>' + link + wait + '<div data-pushslot><p class="about" style="font-size:16px;color:var(--text-muted);margin:6px 0 10px">Du kannst die App inzwischen schließen.</p></div><details class="pair-manual"><summary>Nebeneinander? Code zeigen</summary>' + qrHtml + '</details>') +
         '<div class="row wrap" style="margin-top:12px">' + (p.joined ? '' : (qr ? link : '') + '<button class="pill-btn ghost small" data-rescan>📷 Lieber den Code von ' + nm + ' scannen</button>') +
         '<button class="pill-btn ghost danger small" data-leave>Verbindung trennen</button><button class="pill-btn ghost" data-cancel>Schließen</button></div>' +
         '<p class="about" style="font-size:16px;color:var(--text-muted);margin-top:12px">Der Code enthält ein Geheimnis, das nur eure beiden Apps kennen. Der Vermittlungsdienst sieht nur verschlüsselte Daten. „Trennen“ löscht dort alles sofort.</p>', (sh) => {
         sh.querySelector('[data-cancel]').onclick = L.closeSheet;
         if (window.LZN) window.LZN.fillQr(sh);
+        if (!p.joined) pushSlot(sh.querySelector('[data-pushslot]'));
         const lk = sh.querySelector('[data-link]'); if (lk) lk.onclick = () => L.shareText('💞 Ich möchte mich mit dir in Schmetterlingsfutter verbinden, einer kostenlosen App für uns zwei. Ohne Anmeldung, tipp einfach auf den Link:\n' + pairLink() + '\nDer Link gilt 48 Stunden.'); /* 3.79.0: kurz – was auf dem iPhone zu tun ist, sagt die App dort selbst */
         const cp = sh.querySelector('[data-copy]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(code); L.toast('Code kopiert 📋'); } catch (e) { L.toast(code); } };
         const rs = sh.querySelector('[data-rescan]'); if (rs) rs.onclick = () => { L.closeSheet(); if (window.LZC) window.LZC.scan(); };
@@ -1242,8 +1253,12 @@
     }
     return sub;
   }
+  /* 3.80.0: Mitteilungen schon, während die Einladung offen ist – so erfährt die einladende Person vom Beitritt.
+     Der Dienst kennt das Abo je Paar und Gerät und behält es über den Beitritt hinaus; dort ändert sich nichts. */
+  const wartet = () => { const p = P().partner; return !!(p && p.role === 'a' && !p.joined); };
+  const pushDarf = () => paired() && (joined() || wartet());
   async function pushOn() {
-    if (!pushSupported() || !(paired() && joined())) return false;
+    if (!pushSupported() || !pushDarf()) return false;
     const key = await pushServerKey(); if (!key) { L.toast('Mitteilungen sind gerade nicht erreichbar'); return false; }
     const perm = await Notification.requestPermission(); if (perm !== 'granted') { renderPush(); return false; }
     try {
@@ -1263,15 +1278,15 @@
   /* Beim Start: Abo still prüfen. Browser tauschen die Push-Adresse gelegentlich aus. */
   async function pushCheck() {
     const key = await pushServerKey(); renderPush();
-    if (!key || !S().push || !pushSupported() || !(paired() && joined()) || Notification.permission !== 'granted') return;
+    if (!key || !S().push || !pushSupported() || !pushDarf() || Notification.permission !== 'granted') return;
     try { const sub = await pushSub(key); if (sub.endpoint !== S().pushEp) { await post('/push/sub', { endpoint: sub.endpoint }); S().pushEp = sub.endpoint; L.save(); } } catch (e) {}
   }
   /* Name des Schatzes für den Service Worker hinterlegen (er kann den App-Speicher nicht lesen) */
   let metaLast = null;
   function metaSync() {
-    if (!('caches' in window)) return; const name = (paired() && joined()) ? partnerName() : '';
-    if (name === metaLast) return; metaLast = name;
-    caches.open('sf-meta').then((c) => name ? c.put('./__meta', new Response(JSON.stringify({ partner: name }), { headers: { 'Content-Type': 'application/json' } })) : c.delete('./__meta')).catch(() => {});
+    if (!('caches' in window)) return; const name = (paired() && joined()) ? partnerName() : '', offen = wartet();
+    const sig = name + '|' + offen; if (sig === metaLast) return; metaLast = sig; /* offen (3.80.0): Einladung unterwegs, die nächste Mitteilung heißt „angenommen“ */
+    caches.open('sf-meta').then((c) => name || offen ? c.put('./__meta', new Response(JSON.stringify(offen ? { partner: '', offen: true } : { partner: name }), { headers: { 'Content-Type': 'application/json' } })) : c.delete('./__meta')).catch(() => {});
   }
   function renderPush() {
     metaSync();

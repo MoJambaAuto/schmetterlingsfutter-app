@@ -1,5 +1,5 @@
 /* Schmetterlingsfutter Service Worker – App-Shell offline verfügbar machen. */
-const CACHE = 'schmetterlingsfutter-v3.79.0';
+const CACHE = 'schmetterlingsfutter-v3.80.0';
 const ASSETS = [
   './', './index.html', './privacy.html', './manifest.webmanifest',
   './css/app.css', './css/klar.css', './js/umzug.js', './js/data.js', './js/data2.js', './js/vendor/qrcode.js', './js/app.js', './js/tagesfutter.js', './js/features.js', './js/antwort.js', './js/geschenk.js', './js/zurueck.js', './js/jagd.js', './js/raum.js', './js/empfehlung.js', './js/amazonstart.js', './js/buehne.js', './js/neu.js', './js/feinschliff.js', './img/falter.webp', './img/koenig-io.webp', './img/koenig-ma.webp', './js/partner.js', './js/naehe.js', './js/ritual.js', './js/extra.js', './js/pfade.js', './js/reisen.js', './pfade/fuerteventura-sued/fuerteventura-sued.json', './js/wissen.js', './js/frag.js', './js/anreiz.js', './js/kamera.js', './js/daten.js', './js/familie-daten.js', './js/familie.js', './js/koppeln.js', './js/spiele.js', './js/echtzeit.js', './js/kennen.js', './js/spiele2.js', './js/stats.js', './js/weitersagen.js', './js/zeig.js',
@@ -31,18 +31,19 @@ self.addEventListener('fetch', (e) => {
 
 /* ---------- Mitteilungen aufs Handy ----------
    Der Vermittlungsdienst stupst nur an (Push ohne Inhalt). Ist die App gerade offen und vorn, meldet sie sich selbst. */
-async function partnerName() {
-  try { const c = await caches.open(META); const r = await c.match('./__meta'); if (r) { const j = await r.json(); return (j && j.partner) || ''; } } catch (e) {}
-  return '';
+async function merkzettel() {
+  try { const c = await caches.open(META); const r = await c.match('./__meta'); if (r) return (await r.json()) || {}; } catch (e) {}
+  return {};
 }
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const front = wins.filter((w) => w.visibilityState === 'visible' && w.focused);
     if (front.length) { front.forEach((w) => w.postMessage({ t: 'push' })); return; }
-    const name = await partnerName();
+    const m = await merkzettel(), name = m.partner;
     await self.registration.showNotification('Schmetterlingsfutter', {
-      body: 'Neues von ' + (name || 'deinem Schatz') + ' 💌', icon: './icons/icon-192.png', tag: 'sf-neu', renotify: true, data: { url: './?postfach=1' }
+      /* 3.80.0: Einladung war noch offen. Bewusst ohne „dein Schatz“ – ob es stimmt, fragt die App („Ist das dein Schatz?“). */
+      body: m.offen ? 'Deine Einladung wurde angenommen 💞 Tippen und bestätigen' : 'Neues von ' + (name || 'deinem Schatz') + ' 💌', icon: './icons/icon-192.png', tag: 'sf-neu', renotify: true, data: { url: './?postfach=1' }
     });
   })());
 });
