@@ -1,0 +1,58 @@
+/* Würfelwiese als eigene Seite (/wuerfelwiese/). Farben und Schriften kommen aus app.css, das Spielfeld aus js/spiele2.js. */
+body.ww { display:block; min-height:100%; height:auto; overflow:auto; background:radial-gradient(120% 60% at 50% 0%, #3a1640 0%, var(--bg0) 70%) fixed var(--bg0); color:var(--text); }
+.ww .hidden { display:none !important; }
+.ww-main { max-width:460px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); }
+.ww-head { text-align:center; }
+.ww-logo { width:92px; height:75px; filter:drop-shadow(0 0 14px var(--glow)); }
+.ww-head h1 { font-family:var(--serif); font-weight:700; font-size:44px; line-height:1.1; margin:2px 0 14px; color:var(--text); }
+.ww-dice { display:flex; justify-content:center; gap:14px; padding:16px 10px 24px; margin-bottom:16px; border-radius:22px; cursor:pointer; background:radial-gradient(120% 90% at 50% 0%, #1f5a4c, #0d332b 70%); box-shadow:inset 0 3px 12px rgba(0,0,0,.55), inset 0 0 0 6px #5a3417, inset 0 0 0 8px #2b170a, 0 10px 28px rgba(0,0,0,.35); }
+.ww-dice .d3 { --s:46px; }
+.ww-card { display:block; width:100%; padding:18px 16px; margin:0 0 14px; text-align:left; }
+.ww-names { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+.ww-names label { min-width:0; font-size:17px; font-weight:700; color:var(--text); }
+.ww-names input { display:block; width:100%; min-height:52px; margin-top:6px; padding:0 14px; border-radius:14px; border:1.5px solid var(--accent-2); background:rgba(255,255,255,.08); color:var(--text); font:700 19px var(--sans); }
+.ww-dot { display:inline-block; width:14px; height:14px; border-radius:50%; margin-right:8px; vertical-align:-1px; }
+.ww-dot.a { background:#e8467c; } .ww-dot.b { background:#f2c14e; }
+.ww-card fieldset { border:0; padding:0; margin:0 0 6px; min-width:0; }
+.ww-card legend { font-size:19px; font-weight:700; margin-bottom:8px; padding:0; }
+.ww-card .chips button { min-height:48px; font-size:17px; color:var(--text); border-color:var(--line); text-align:left; }
+.ww-card .chips button.on { background:var(--accent-dark); border-color:var(--accent-2); color:#fff; }
+.ww-go { display:flex; width:100%; min-height:56px; margin-top:12px; font-size:20px; justify-content:center; align-items:center; box-sizing:border-box; }
+#wwResume { margin:0 0 18px; }
+.ww-app { display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:18px; border:1px solid var(--line); background:var(--glass); color:var(--text); text-decoration:none; text-align:left; font-size:17px; font-weight:500; line-height:1.35; }
+.ww-app img { flex:none; border-radius:12px; }
+.ww-app span { flex:1; min-width:0; } .ww-app b { display:block; font-size:19px; }
+.ww-app i { font-style:normal; font-size:28px; color:var(--accent-2); }
+.g2-end .ww-app { margin-top:16px; }
+.ww-frage u { text-decoration:none; font-weight:700; color:var(--accent-2); white-space:nowrap; } .ww-frage b { display:inline; } .ww-frage b::after { content:''; display:block; height:6px; }
+.ww .g2-end .g2-nudge { display:none; } /* hier steht stattdessen die Paarfrage */
+.ww-foot { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 24px; margin-top:12px; }
+.ww-foot a, .ww-foot button { display:inline-flex; align-items:center; min-height:48px; padding:0; border:0; background:none; color:var(--text-soft); font:700 17px var(--sans); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.ww-heart { position:fixed; bottom:-40px; z-index:90; font-size:28px; pointer-events:none; animation:wwUp 3.2s ease-in forwards; }
+@keyframes wwUp { to { transform:translateY(-110vh) rotate(25deg); opacity:0; } }
+.ww :focus-visible { outline:3px solid #fff; outline-offset:2px; }
+
+/* Spielfeld: gleiche Gestaltung wie in der App, nur größere und dunklere Schrift (klarheit-design) */
+.ww .g2-title { font-size:26px; }
+.ww .g2-top .icon-btn { width:48px; height:48px; }
+.ww .g2-pn, .ww .g2-pl b { font-size:19px; }
+.ww .g2-now { font-size:16px; text-transform:none; letter-spacing:0; top:-13px; }
+.ww .g2-pls { margin-top:14px; }
+.ww .g2-prizebar { font-size:17px; }
+.ww .wf-n, .ww .wf-hint, .ww .wf-empty { font-size:17px; font-weight:500; color:#eafaf4; }
+.ww .d3-l { font-size:16px; letter-spacing:0; text-transform:none; bottom:-27px; }
+.ww .wf-dice { padding-bottom:26px; }
+.ww .wf-th { font-size:17px; } .ww .wf-th span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.ww .wf-th .pa { color:#9b0f45; } .ww .wf-th .pb { color:#6b4300; }
+.ww .wf-row { grid-template-columns:minmax(0,1fr) 84px 84px; min-height:52px; }
+.ww .wf-row > span:not(:first-child) { font-size:19px; }
+.ww .wf-cat b { font-size:18px; line-height:1.25; } .ww .wf-cat small, .ww .wf-sum small { font-size:16px; line-height:1.25; color:#4a382c; font-weight:500; }
+.ww .wf-row .opt { min-width:74px; height:46px; font-size:19px; }
+.ww .wf-row .opt.zero { font-size:16px; padding:0 4px; color:#4a382c; }
+.ww .wf-row .v.z { color:#5f4c3e; }
+.ww .g2-help-b, .ww .g2-nudge { font-size:18px; }
+.ww .g2-hand p { font-size:19px; }
+.ww .g2-mhint { font-size:16px !important; }
+/* Gutscheine gibt es nur in der Haupt-App; hier steht der Einsatz einfach im Ergebnis */
+.ww .g2-end [data-coupon] { display:none; }
+@media (prefers-reduced-motion: reduce) { .ww .sf-logo * { animation:none; } }

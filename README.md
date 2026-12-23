@@ -44,3 +44,9 @@ Zwei „Handys“ simulieren: `http://localhost:8000` und `http://127.0.0.1:8000
 `js/data2.js` → `jingleCats` (16 Anlässe) und `jingles`. Ein Jingle ist entweder eine Notenfolge, die die App selbst erzeugt
 (`notes`, `bpm`, `timbre`), oder später eine fertige Aufnahme (`file: 'audio/jingles/<kategorie>/<id>.mp3'`). Verschickt wird nur die
 Kennung; die Partner-App spielt den Jingle aus dem eigenen Bestand. Melodien: Eigenkompositionen oder gemeinfreie Werke (Feld `pd`).
+
+## Würfelwiese als eigene Seite (`/wuerfelwiese/`)
+Browser-Fassung des Würfelspiels, zugleich Werbung für die App. Spiel, Regeln und Würfel kommen unverändert aus `js/spiele2.js`;
+eigen sind nur `wuerfelwiese/`, `js/wuerfelwiese.js`, `js/wuerfelwiese-start.js` und `css/wuerfelwiese.css`.
+Wer `js/spiele2.js` ändert, lässt danach `node test/wuerfelwiese-e2e.mjs` laufen. Geräte mit installierter App sehen Änderungen
+an der Seite erst nach der nächsten Versionserhöhung (Service Worker).

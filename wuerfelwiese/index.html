@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="nacht">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Würfelwiese – kostenloses Würfelspiel zu zweit</title>
+<meta name="description" content="Würfelwiese: das Würfelspiel zu zweit direkt im Browser. 5 Würfel, 13 Kombinationen, ein Liebesdienst als Einsatz. Kostenlos, ohne Konto, ohne Installation.">
+<link rel="canonical" href="https://app.schmetterlingsfutter.de/wuerfelwiese/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Schmetterlingsfutter">
+<meta property="og:url" content="https://app.schmetterlingsfutter.de/wuerfelwiese/">
+<meta property="og:title" content="Würfelwiese – Würfelspiel zu zweit">
+<meta property="og:description" content="Wer verliert, massiert den Nacken. Kostenlos im Browser, ohne Konto.">
+<meta property="og:image" content="https://app.schmetterlingsfutter.de/wuerfelwiese/vorschau.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fünf Würfel und ein Schmetterling neben dem Schriftzug Würfelwiese">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a0a1e">
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/wuerfelwiese.css">
+</head>
+<body class="ww">
+<div class="floating-hearts" id="fh" aria-hidden="true"></div>
+<main class="ww-main">
+<header class="ww-head">
+<svg class="sf-logo ww-logo" viewBox="56 92 400 330" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<linearGradient id="sfUp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6496"/><stop offset="1" stop-color="#c2185b"/></linearGradient>
+<linearGradient id="sfLo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b5de5"/><stop offset="1" stop-color="#6a3fb5"/></linearGradient>
+</defs>
+<g class="sf-lw">
+<path d="M0,-30 C-25,-62 -70,-38 -70,0 C-70,36 -30,58 0,85 C30,58 70,36 70,0 C70,-38 25,-62 0,-30 Z" transform="translate(248,318) rotate(-122) scale(0.86) translate(0,-85)" fill="url(#sfLo)"/>
+<path d="M0,-30 C-25,-62 -70,-38 -70,0 C-70,36 -30,58 0,85 C30,58 70,36 70,0 C70,-38 25,-62 0,-30 Z" transform="translate(248,296) rotate(-48) scale(1.46) translate(0,-85)" fill="url(#sfUp)"/>
+<path d="M0,-30 C-25,-62 -70,-38 -70,0 C-70,36 -30,58 0,85 C30,58 70,36 70,0 C70,-38 25,-62 0,-30 Z" transform="translate(248,296) rotate(-48) scale(0.6) translate(-22,-160)" fill="#fff" opacity=".22"/>
+</g>
+<g class="sf-rw">
+<path d="M0,-30 C-25,-62 -70,-38 -70,0 C-70,36 -30,58 0,85 C30,58 70,36 70,0 C70,-38 25,-62 0,-30 Z" transform="translate(264,318) rotate(122) scale(0.86) translate(0,-85)" fill="url(#sfLo)"/>
+<path d="M0,-30 C-25,-62 -70,-38 -70,0 C-70,36 -30,58 0,85 C30,58 70,36 70,0 C70,-38 25,-62 0,-30 Z" transform="translate(264,296) rotate(48) scale(1.46) translate(0,-85)" fill="url(#sfUp)"/>
+<path d="M0,-30 C-25,-62 -70,-38 -70,0 C-70,36 -30,58 0,85 C30,58 70,36 70,0 C70,-38 25,-62 0,-30 Z" transform="translate(264,296) rotate(48) scale(0.6) translate(22,-160)" fill="#fff" opacity=".22"/>
+</g>
+<path d="M256,196 C246,150 222,128 200,122" fill="none" stroke="#f6dbe6" stroke-width="9" stroke-linecap="round"/>
+<path d="M256,196 C266,150 290,128 312,122" fill="none" stroke="#f6dbe6" stroke-width="9" stroke-linecap="round"/>
+<circle cx="198" cy="121" r="11" fill="#f6dbe6"/><circle cx="314" cy="121" r="11" fill="#f6dbe6"/>
+<rect x="246" y="190" width="20" height="186" rx="10" fill="#f6dbe6"/>
+<text id="heartEmoji" display="none"></text>
+</svg>
+<h1>Würfelwiese</h1>
+<div class="ww-dice" id="wwDice" aria-hidden="true"></div>
+</header>
+<form class="card ww-card" id="wwForm" autocomplete="off">
+<button type="button" class="pill-btn primary ww-go hidden" id="wwResume">▶ Weiterspielen</button>
+<div class="ww-names">
+<label><span class="ww-dot a"></span>Name 1<input id="wwA" maxlength="14" enterkeyhint="next"></label>
+<label><span class="ww-dot b"></span>Name 2<input id="wwB" maxlength="14" enterkeyhint="done"></label>
+</div>
+<fieldset><legend>Wer verliert, schenkt …</legend><div class="chips" id="wwPrize"></div></fieldset>
+<button type="submit" class="pill-btn primary ww-go" id="wwStart">🎲 Los geht’s</button>
+<a class="pill-btn ww-go" href="../">📱📱 Auf zwei Handys spielen</a>
+</form>
+<a class="ww-app" href="https://schmetterlingsfutter.de/?utm_source=wuerfelwiese">
+<img src="../icons/icon-192.png" width="56" height="56" alt="">
+<span><b>Schmetterlingsfutter</b>Aus Handy-Zeit wird Zweisamkeit!</span><i aria-hidden="true">›</i>
+</a>
+<footer class="ww-foot"><button type="button" id="wwShare">Freunde einladen</button><a href="../privacy.html">Impressum &amp; Datenschutz</a></footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="../js/wuerfelwiese.js"></script>
+<script src="../js/spiele2.js"></script>
+<script src="../js/wuerfelwiese-start.js"></script>
+</body>
+</html>
