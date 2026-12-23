@@ -64,3 +64,7 @@ body.ww { display:block; min-height:100%; height:auto; overflow:auto; background
 .ww-ein input { display:block; width:100%; min-height:52px; margin-top:6px; padding:0 14px; border-radius:14px; border:1.5px solid var(--accent-2); background:rgba(255,255,255,.08); color:var(--text); font:700 19px var(--sans); }
 .ww-warte { display:flex; align-items:center; justify-content:center; gap:12px; margin:18px 0 6px; font-size:19px; font-weight:700; }
 .ww-link { min-height:48px; padding:0 12px; margin-top:4px; border:0; background:none; color:var(--text-soft); font:700 17px var(--sans); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+
+/* Links nach draußen erst, wenn alles geladen ist (siehe Ende von wuerfelwiese-start.js) */
+.ww:not(.ww-bereit) #wwApp, .ww:not(.ww-bereit) .ww-foot a { pointer-events:none; }
+@media (scripting: none) { .ww #wwApp, .ww .ww-foot a { pointer-events:auto !important; } }

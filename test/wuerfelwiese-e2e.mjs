@@ -15,6 +15,9 @@ const shot = async (n, full) => { if (OUT) { await p.waitForTimeout(1300); await
 const wide = () => p.evaluate(() => { const e = document.querySelector('#g2Screen') || document.documentElement; return e.scrollWidth <= e.clientWidth; });
 const small = () => p.evaluate(() => { const out = new Set(); const w = document.createTreeWalker(document.querySelector('#g2Screen') || document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const e = w.currentNode.parentElement; if (w.currentNode.nodeValue.trim() && e.getClientRects().length && !e.closest('svg') && parseFloat(getComputedStyle(e).fontSize) < 16) out.add(e.className || e.tagName); } return [...out]; });
 
+{ const q = await ctx.newPage(), art = () => q.evaluate(() => ['#wwApp', '.ww-foot a'].map((s) => getComputedStyle(document.querySelector(s)).pointerEvents).join());
+  await q.route('**/js/wuerfelwiese-start.js', (r) => r.abort()); await q.goto(URL0); const vor = await art();
+  await q.unroute('**/js/wuerfelwiese-start.js'); await q.reload(); ok('Links nach draußen erst antippbar, wenn alles geladen ist', vor === 'none,none' && (await art()) === 'auto,auto'); await q.close(); }
 await p.goto(URL0); await p.evaluate(() => localStorage.setItem('luzifer_fremd', 'x'));
 await shot('start', true); ok('Startseite ohne seitliches Scrollen', await wide()); ok('Startseite: keine Schrift unter 16 px ' + (await small()), !(await small()).length);
 await p.fill('#wwA', '<b>Mia</b>'); await p.fill('#wwB', 'Ben');

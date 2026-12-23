@@ -134,5 +134,6 @@
   $('wwShare').onclick = () => teilen('Spielst du eine Runde Würfelwiese mit mir? 🎲🦋', URL_SPIEL); $('wwDice').onclick = rollDice;
   { const g = running('pass') || running('relay'); if (g) prize = g.prize || ''; if (P.P().partner && !P.joined()) warte = true; }
   prizes(); home(); rollDice();
+  document.body.classList.add('ww-bereit'); // erst jetzt sind die Links nach draußen antippbar: Ein früher Tipp bricht in der Android-App das Laden ab
   if (P.paired()) P.pull().then(weiter);
 })();
