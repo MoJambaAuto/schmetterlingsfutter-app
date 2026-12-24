@@ -2,3 +2,4 @@ relay/.wrangler/
 relay/node_modules/
 relay/.dev.vars
 .wrangler/
+.github/tests/node_modules/

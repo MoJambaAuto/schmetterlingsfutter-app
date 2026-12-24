@@ -39,6 +39,18 @@ cd relay && npx wrangler d1 migrations apply schmetterlingsfutter --local && npx
 ```
 Zwei „Handys“ simulieren: `http://localhost:8000` und `http://127.0.0.1:8000` haben getrennte Speicher.
 
+## Sperre vor der Veröffentlichung (seit 24.12.2026)
+
+Vor jedem Update laufen alle Tests auf GitHub (`.github/workflows/neue-adresse.yml`), in beiden Repos. Ist einer rot, geht nichts live
+und die alte Fassung bleibt online. Dauer etwa so lang wie der langsamste Test (rund 6 Minuten).
+
+- **Voraussetzung in beiden Repos:** Settings → Pages → Source = „GitHub Actions“. Bei „Deploy from a branch“ geht alles ungeprüft live.
+- **Neue Testdatei:** in `.github/tests/alle.mjs` in eine Gruppe eintragen (neue Gruppe auch im Workflow), sonst bleibt die Sperre zu.
+- **Lokal:** einmal `npm ci --prefix .github/tests`, dann `node .github/tests/alle.mjs` (alle) oder `… alle.mjs app-zu-zweit` (eine Gruppe).
+- **Nicht gesperrt** ist der Dienst (`relay/`): Den veröffentlicht Cloudflare bei jeder Änderung selbst, auch wenn die Tests hier rot sind.
+- `assistenten` (Zugang für ChatGPT und Claude) hängt an Dateien im Netz und hält deshalb nichts auf. Rot heißt trotzdem: nachsehen.
+- Ein Test ist nur manchmal rot? Ursache suchen und beheben, nicht auslassen und nicht so oft neu starten, bis er grün ist.
+
 ## Jingle-Box
 
 `js/data2.js` → `jingleCats` (16 Anlässe) und `jingles`. Ein Jingle ist entweder eine Notenfolge, die die App selbst erzeugt

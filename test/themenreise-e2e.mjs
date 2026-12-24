@@ -151,7 +151,10 @@ await lauf('1 Ganzer Weg: zwei Handys, sieben Tage', async () => {
   ok((await txt(B, '#trBody')).includes('Mia hat für euch geantwortet: Ja') && !(await B.$('#view-themenreise [data-tr="ja"]')), 'B sieht die Antwort und wird nicht noch einmal gefragt');
   b = await S(B); ok(b.tr.r.fern.end.von === 'them' && !b.tr.r.fern.end.g, 'gezählt wird nur auf dem Handy, das geantwortet hat');
   await tipp(A, '#view-themenreise [data-tr="wunsch"][data-w="streit"]'); a = await S(A); ok(a.tr.wunsch.streit === 2, 'Wunschthema gemerkt und gezählt'); await foto(A, 'ende-danke');
-  const c = Object.values(a.stats.days).reduce((x, t) => Object.assign(x, t.c), {}), roh1 = JSON.stringify(a.stats);
+  /* 24.12.2026: Abgeschlossene Tage schickt die App selbst an /stats und löscht sie danach auf dem Handy (js/stats.js, flush 6 s nach dem Start).
+     Ist der Test schneller als 6 s beim ersten Tageswechsel, fehlt Tag 1 deshalb in a.stats. Gezählt ist, was noch hier liegt PLUS was beim Dienst ankam. */
+  const tage = [...Object.values(a.stats.days), ...d.stats.flatMap((x) => x.days)], c = {}, roh1 = JSON.stringify([a.stats, d.stats]);
+  tage.forEach((t) => Object.entries(t.c).forEach(([k, n]) => { c[k] = (c[k] || 0) + n; }));
   ok(['tr_open:fern', 'tr_start:fern', 'tr_tag:fern:1', 'tr_tag:fern:7', 'tr_ende:fern', 'tr_plus:ja:fern', 'tr_wunsch:streit', 'tr_quelle:fern', 'tr_ueb:fern:1'].every((k) => c[k] >= 1) && c['tr_plus:ja:fern'] === 1, 'gezählt: feste Schlüssel (Start, Tage, Ende, Ja, Wunsch, Quelle, Übung)');
   ok(Object.keys(c).every((k) => /^[a-z0-9_:.-]{1,64}$/.test(k)) && !/Anrufe|Antwort A|Sonntag/.test(roh1), 'in den Zählern steht kein Wort aus den Antworten');
   ok(!b.stats, 'ohne „Anonym mithelfen“ (B) wird nichts gezählt');

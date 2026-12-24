@@ -1,7 +1,7 @@
 // Ende-zu-Ende-Test (3.71.3): Königsflug auf zwei Browser-Handys über den lokalen Relay – mit Störungen wie auf echten Handys.
 // Vorher: cd relay && npx wrangler d1 migrations apply schmetterlingsfutter --local && npx wrangler dev --port 8787 --ip 127.0.0.1 --var DEV:1
 // Start:  node test/koenig-zwei-e2e.mjs alle      (oder ein Szenario: basis, langsam, einseitig, wsweg, wsstumm, alt, hintergrund,
-//         neuladen, gleichzeitig, zu, funkloch, keinzug, bild)   APP_ROOT=<Ordner> testet eine andere Fassung (alte zum Vergleich),
+//         neuladen, gleichzeitig, zu, funkloch, keinzug, bild; oder teil:1/4 bis teil:4/4)   APP_ROOT=<Ordner> testet eine andere Fassung (alte zum Vergleich),
 //         PORT=<n> anderer Port, TURNS=<n> Aktionen je Spiel, V=1 zeigt auch bestandene Prüfungen.
 // Der lokale Relay erlaubt nur wenige neue Paare je Tag: bei „limit“ in relay/  npx wrangler d1 execute schmetterlingsfutter --local --command "DELETE FROM buehne_rate"
 // Bekannte Grenze: wsstumm verliert bis zu einen Live-Wurf, solange die still abgerissene Verbindung noch nicht bemerkt ist (höchstens 16 s). Der Zug selbst kommt an.
@@ -10,6 +10,9 @@ import { createRequire } from 'node:module'; import http from 'node:http'; impor
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = process.env.APP_ROOT || path.resolve(import.meta.dirname, '..'), PORT = +(process.env.PORT || 8000), URL0 = 'http://localhost:' + PORT + '/index.html';
 const SC = process.argv[2] || 'basis', TURNS = +(process.env.TURNS || 30), LISTE = ['basis', 'langsam', 'einseitig', 'wsweg', 'alt', 'hintergrund', 'neuladen', 'gleichzeitig', 'zu', 'funkloch', 'keinzug'];
+/* 24.12.2026: teil:1/4 … teil:4/4 = jedes vierte Szenario, damit der Test vor der Veröffentlichung auf mehreren Rechnern gleichzeitig läuft */
+const TEIL = /^teil:(\d+)\/(\d+)$/.exec(SC), WAHL = SC === 'alle' ? LISTE : TEIL ? LISTE.filter((x, i) => i % TEIL[2] === TEIL[1] - 1) : [SC];
+if (!WAHL.length) { console.log('Kein Szenario für „' + SC + '“'); process.exit(1); }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 /* APP_ROOT_B=<Ordner>: Handy B bekommt eine andere Fassung (z. B. die alte) – prüft, ob neu und alt zusammen spielen können */
 const ROOT_B = process.env.APP_ROOT_B || '', URLB = ROOT_B ? 'http://localhost:' + (PORT + 100) + '/index.html' : URL0;
@@ -94,8 +97,11 @@ async function spielen(A, B, turns, hook, kurz) {
       const m2 = await st(M);
       // Sieht der Schatz den Wurf live (gleiche Würfel sichtbar, bevor der Zug weitergeht)?
       let seen = false; const want = J(m2.roll);
-      for (let k = 0; k < 40 && !seen; k++) { const w2 = await st(W); if (w2.open && w2.seq >= m2.seq && (w2.seq > m2.seq || (J(w2.roll) === want && J(w2.dice) === want))) seen = true; else await sleep(100); }
-      if (seen) { liveRolls++; lat.push(Date.now() - t0); } else if (W.expectLive !== false) ok(false, 'Wurf #' + rolls + ' von ' + M.name + ' kam beim Schatz nicht innerhalb 4 s an (W: ' + J(await st(W).then((x) => ({ seq: x.seq, n: x.n, open: x.open, ws: x.ws, pon: x.pon, dice: x.dice }))) + ', M: seq ' + m2.seq + ' ws ' + m2.ws + ' pon ' + m2.pon + ')');
+      /* 24.12.2026: Mit Echtzeit auf beiden Handys 4 s. Ohne fragt die App nur alle 2,5 s nach (js/spiele2.js, liveStart), dazu kommt knapp 1 s Würfeln:
+         normal sind bis 3,5 s. Erwischt eine Abfrage den Wurf knapp nicht, kommt er mit der nächsten, also bis gut 6 s – dafür 8 s. */
+      const frist = m2.ws && m2.pon ? 4 : 8;
+      for (let k = 0; k < frist * 10 && !seen; k++) { const w2 = await st(W); if (w2.open && w2.seq >= m2.seq && (w2.seq > m2.seq || (J(w2.roll) === want && J(w2.dice) === want))) seen = true; else await sleep(100); }
+      if (seen) { liveRolls++; lat.push(Date.now() - t0); } else if (W.expectLive !== false) ok(false, 'Wurf #' + rolls + ' von ' + M.name + ' kam beim Schatz nicht innerhalb ' + frist + ' s an (W: ' + J(await st(W).then((x) => ({ seq: x.seq, n: x.n, open: x.open, ws: x.ws, pon: x.pon, dice: x.dice }))) + ', M: seq ' + m2.seq + ' ws ' + m2.ws + ' pon ' + m2.pon + ')');
       await sleep(900);
     } else {
       await ev(M, () => { const t = document.querySelectorAll('.kf-tg[data-mv]'); t[Math.floor(Math.random() * t.length)].dispatchEvent(new MouseEvent('click', { bubbles: true })); });
@@ -173,7 +179,7 @@ const S = {
     ok(/Kein Zug möglich/.test(m.msg || ''), 'keinzug: Grund beim Ausgesetzten: ' + m.msg); ok(/konnte nicht ziehen/.test(w.msg || ''), 'keinzug: Grund beim Nächsten: ' + w.msg);
     if (process.env.OUT) { await M.page.screenshot({ path: process.env.OUT + '/keinzug-selbst-390px.png', scale: 'css' }); await W.page.screenshot({ path: process.env.OUT + '/keinzug-naechster-390px.png', scale: 'css' }); } },
 };
-for (const sc of SC === 'alle' ? LISTE : [SC]) { const f0 = fail; try { console.log('== ' + sc + ' (' + ROOT + ')'); await S[sc](); } catch (e) { fail++; console.log('✗ ABBRUCH ' + (e.stack || e)); } console.log(fail === f0 ? '→ ' + sc + ': ohne Befund' : '→ ' + sc + ': ' + (fail - f0) + ' Problem(e)'); for (const c of browser.contexts()) await c.close(); }
+for (const sc of WAHL) { const f0 = fail; try { console.log('== ' + sc + ' (' + ROOT + ')'); await S[sc](); } catch (e) { fail++; console.log('✗ ABBRUCH ' + (e.stack || e)); } console.log(fail === f0 ? '→ ' + sc + ': ohne Befund' : '→ ' + sc + ': ' + (fail - f0) + ' Problem(e)'); for (const c of browser.contexts()) await c.close(); }
 ok(errors.length === 0, 'JS-Fehler: ' + errors.slice(0, 3).join(' | '));
 console.log(fail ? '\n' + fail + ' FEHLER' : '\nAlles bestanden');
 await browser.close(); srv.close(); if (srvB) srvB.close(); process.exit(fail ? 1 : 0);
