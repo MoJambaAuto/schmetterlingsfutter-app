@@ -379,7 +379,7 @@
   /* ---------- Tippen auf der Seite ---------- */
   if (seite) {
     seite.addEventListener('click', (e) => {
-      const su = e.target.closest && e.target.closest('.tr-src > summary'); if (su) { if (!su.parentNode.open) C('tr_quele:' + sicht.id); return; }
+      const su = e.target.closest && e.target.closest('.tr-src > summary'); if (su) { if (!su.parentNode.open) C('tr_quelle:' + sicht.id); return; }
       const b = e.target.closest && e.target.closest('[data-tr]'); if (!b || b.disabled) return;
       const a = b.dataset.tr, id = sicht.id, k = Math.floor(Number(b.dataset.k)) || 0;
       if (a === 'start') starten(id);
