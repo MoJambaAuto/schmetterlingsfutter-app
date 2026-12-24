@@ -27,9 +27,10 @@ await ev(A, () => LZ.closeSheet && LZ.closeSheet());
 await ev(A, () => { delete LZP.P().partner.g2k; LZ.save(); });
 await sleep(300);
 const s2 = await st(A); console.log('  A ohne bekannte Spielarten:', JSON.stringify(s2));
-// Antwort abwarten: B holt ab (beantwortet Frage), A holt Antwort
-await ev(B, () => LZP.pull(true)); await sleep(800); await ev(A, () => LZP.pull(true)); await sleep(1000);
-const s3 = await ev(A, () => { const go = document.querySelector('#modal [data-go]'); return go ? { dis: go.disabled, hint: document.getElementById('g2ModeHint').textContent } : null; });
+// Antwort abwarten: B holt ab (beantwortet Frage), A holt Antwort. 24.12.2026: bis zu 10-mal, denn ein Abruf tut nichts, solange schon
+// einer läuft (pulling in js/partner.js), und die Frage kann beim ersten Abruf noch unterwegs sein. Die App selbst holt auch laufend ab.
+const lage = () => ev(A, () => { const go = document.querySelector('#modal [data-go]'); return go ? { dis: go.disabled, hint: document.getElementById('g2ModeHint').textContent } : null; });
+let s3 = null; for (let i = 0; i < 10 && !(s3 && !s3.dis); i++) { await ev(B, () => LZP.pull(true)); await sleep(500); await ev(A, () => LZP.pull(true)); await sleep(500); s3 = await lage(); }
 console.log('  A nach Antwort des Partners (Fenster offen):', JSON.stringify(s3));
 ok(s3 && !s3.dis, 'Start-Button wird frei, sobald der Partner antwortet (ohne Fenster neu zu öffnen)');
 // Regression: wirklich alter Schatz (kennt Königsflug nicht) bleibt gesperrt, mit klarer Meldung

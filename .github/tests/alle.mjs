@@ -14,14 +14,15 @@ import path from 'node:path';
 const HIER = import.meta.dirname, WURZEL = path.resolve(HIER, '..', '..'), MODULE = path.join(HIER, 'node_modules');
 const WRANGLER = path.join(MODULE, 'wrangler', 'bin', 'wrangler.js'), DIENST = 'http://127.0.0.1:8787', MAX_MIN = 8;
 
-/* dienst: false = keiner nötig, sonst Zusatzangaben für wrangler dev. push: Test-Schlüssel für Mitteilungen. args/env je Datei. */
+/* dienst: false = keiner nötig, sonst Zusatzangaben für wrangler dev. push: Test-Schlüssel für Mitteilungen.
+   alt: ältere App-Version, gegen die der Test mitprüft (OLD_ROOT). args: Angaben für die Datei. */
 const GRUPPEN = {
   'app-einzeln': { dienst: false, dateien: ['test/umzug-sicherheit-e2e.mjs', 'test/wuerfelwiese-e2e.mjs', 'test/weitersagen-e2e.mjs', 'test/zurueck-e2e.mjs'] },
-  'app-themenreise': { dienst: false, dateien: ['test/themenreise-e2e.mjs'] },
+  'app-themenreise': { dienst: false, dateien: ['test/themenreise-e2e.mjs'], alt: '3.80.0' },
   'app-zu-zweit': { dienst: [], dateien: ['test/einstieg-e2e.mjs', 'test/spielraum-e2e.mjs', 'test/koenig-e2e.mjs', 'test/wuerfelwiese-zwei-e2e.mjs'] },
   /* 11 Szenarien mit je gut einer Minute: vier Teile gleichzeitig */
   ...Object.fromEntries([1, 2, 3, 4].map((n) => ['app-koenigsflug-' + n, { dienst: [], dateien: ['test/koenig-zwei-e2e.mjs'], args: [`teil:${n}/4`] }])),
-  'app-sicherheit': { dienst: [], dateien: ['test/sicherheit-e2e.mjs'] },
+  'app-sicherheit': { dienst: [], dateien: ['test/sicherheit-e2e.mjs'], alt: '3.74.1' },
   'mitteilungen': { dienst: [], push: true, dateien: ['relay/test/push.test.mjs', 'test/beitritt-e2e.mjs'] },
   'dienst': { dienst: ['--test-scheduled'], dateien: ['relay/test/buehne.test.mjs', 'relay/test/raum.test.mjs', 'relay/test/sicherheit.test.mjs', 'relay/test/einsendungen.test.mjs'] },
   'dienst-bremsen': { push: true, dienst: ['LIM_MSG_IP_DAY:6', 'LIM_MSG_DAY:10', 'LIM_MAX_PAIR_CHARS:20000', 'LIM_MAX_DECKS:3', 'LIM_MATCH_IP_DAY:8', 'LIM_PUSH_IP_DAY:2', 'LIM_PER_MIN_read:15', 'LIM_PER_MIN_nauth:5'].flatMap((v) => ['--var', v]), dateien: ['relay/test/bremsen.test.mjs'] },
@@ -64,9 +65,20 @@ async function dienstStarten(g) {
   zu(); throw new Error('Der lokale Dienst startet nicht:\n' + log);
 }
 
-function datei(f, g, relay) {
+/* Ältere App-Version aus der Versionsgeschichte holen. Gesucht wird nach der Versionsnummer, weil die Kennungen der Uploads in den
+   beiden Repos verschieden sind. Fehlt sie, wird der Test rot statt den Abschnitt still zu überspringen. */
+function alteApp(version) {
+  const git = (...a) => execFileSync('git', ['-C', WURZEL, ...a], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const id = git('log', '--reverse', '--format=%H', `-SD.version = '${version}'`, '--', 'js/data2.js').split('\n')[0];
+  if (!id) throw new Error(`App-Version ${version} fehlt in der Versionsgeschichte (Checkout mit fetch-depth: 0?)`);
+  const ordner = mkdtempSync(path.join(tmpdir(), 'sf-alt-'));
+  execFileSync('tar', ['-x', '-C', ordner], { input: execFileSync('git', ['-C', WURZEL, 'archive', id], { maxBuffer: 1 << 30 }) });
+  return ordner;
+}
+
+function datei(f, g, relay, alt) {
   const cwd = relay && f.startsWith('relay/') ? relay : WURZEL, ziel = relay && f.startsWith('relay/') ? f.slice(6) : f;
-  const env = umgebung(relay ? { RELAY_DIR: relay, D1_CMD: `"${process.execPath}" "${WRANGLER}" d1 execute schmetterlingsfutter --local` } : {});
+  const env = umgebung({ ...(alt && { OLD_ROOT: alt }), ...(relay ? { RELAY_DIR: relay, D1_CMD: `"${process.execPath}" "${WRANGLER}" d1 execute schmetterlingsfutter --local` } : {}) });
   return new Promise((fertig) => {
     const start = Date.now(), p = spawn(process.execPath, [ziel, ...(g.args || [])], { cwd, env, detached: true, stdio: 'inherit' });
     let grund = ''; const uhr = setTimeout(() => { grund = `nach ${MAX_MIN} Minuten abgebrochen`; beende(p); }, MAX_MIN * 60e3);
@@ -81,12 +93,13 @@ if (wahl !== '--liste') {
   if (!existsSync(WRANGLER)) { console.error('Werkzeuge fehlen: npm ci --prefix .github/tests'); process.exit(1); }
   const ergebnis = [];
   for (const name of wahl ? [wahl] : Object.keys(GRUPPEN)) {
-    const g = GRUPPEN[name]; let d = null;
+    const g = GRUPPEN[name]; let d = null, alt = null;
     try {
+      if (g.alt) alt = alteApp(g.alt);
       if (g.dienst) d = await dienstStarten(g);
-      for (const f of g.dateien) { console.log(`\n===== ${f} =====`); ergebnis.push(await datei(f, g, d && d.relay)); }
+      for (const f of g.dateien) { console.log(`\n===== ${f} =====`); ergebnis.push(await datei(f, g, d && d.relay, alt)); }
     } catch (e) { console.error(e.message); ergebnis.push({ f: name, gut: false, grund: e.message.split('\n')[0], s: 0 }); }
-    finally { if (d) { d.zu(); await warte(500); } }
+    finally { if (alt) rmSync(alt, { recursive: true, force: true }); if (d) { d.zu(); await warte(500); } }
   }
   console.log('\n===== Ergebnis =====');
   for (const r of ergebnis) console.log(`${r.gut ? '✓' : '✗'} ${r.f} (${r.s} s)${r.grund ? ' – ' + r.grund : ''}`);
