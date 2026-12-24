@@ -1,7 +1,7 @@
 // Ende-zu-Ende-Test (3.71.3): Königsflug auf zwei Browser-Handys über den lokalen Relay – mit Störungen wie auf echten Handys.
 // Vorher: cd relay && npx wrangler d1 migrations apply schmetterlingsfutter --local && npx wrangler dev --port 8787 --ip 127.0.0.1 --var DEV:1
 // Start:  node test/koenig-zwei-e2e.mjs alle      (oder ein Szenario: basis, langsam, einseitig, wsweg, wsstumm, alt, hintergrund,
-//         neuladen, gleichzeitig, zu, funkloch, keinzug, bild; oder teil:1/4 bis teil:4/4)   APP_ROOT=<Ordner> testet eine andere Fassung (alte zum Vergleich),
+//         neuladen, gleichzeitig, zu, funkloch, keinzug, startverlust, bild; oder teil:1/4 bis teil:4/4)   APP_ROOT=<Ordner> testet eine andere Fassung (alte zum Vergleich),
 //         PORT=<n> anderer Port, TURNS=<n> Aktionen je Spiel, V=1 zeigt auch bestandene Prüfungen.
 // Der lokale Relay erlaubt nur wenige neue Paare je Tag: bei „limit“ in relay/  npx wrangler d1 execute schmetterlingsfutter --local --command "DELETE FROM buehne_rate"
 // Bekannte Grenze: wsstumm verliert bis zu einen Live-Wurf, solange die still abgerissene Verbindung noch nicht bemerkt ist (höchstens 16 s). Der Zug selbst kommt an.
@@ -9,7 +9,7 @@
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = process.env.APP_ROOT || path.resolve(import.meta.dirname, '..'), PORT = +(process.env.PORT || 8000), URL0 = 'http://localhost:' + PORT + '/index.html';
-const SC = process.argv[2] || 'basis', TURNS = +(process.env.TURNS || 30), LISTE = ['basis', 'langsam', 'einseitig', 'wsweg', 'alt', 'hintergrund', 'neuladen', 'gleichzeitig', 'zu', 'funkloch', 'keinzug'];
+const SC = process.argv[2] || 'basis', TURNS = +(process.env.TURNS || 30), LISTE = ['basis', 'langsam', 'einseitig', 'wsweg', 'alt', 'hintergrund', 'neuladen', 'gleichzeitig', 'zu', 'funkloch', 'keinzug', 'startverlust'];
 /* 24.12.2026: teil:1/4 … teil:4/4 = jedes vierte Szenario, damit der Test vor der Veröffentlichung auf mehreren Rechnern gleichzeitig läuft */
 const TEIL = /^teil:(\d+)\/(\d+)$/.exec(SC), WAHL = SC === 'alle' ? LISTE : TEIL ? LISTE.filter((x, i) => i % TEIL[2] === TEIL[1] - 1) : [SC];
 if (!WAHL.length) { console.log('Kein Szenario für „' + SC + '“'); process.exit(1); }
@@ -30,7 +30,7 @@ async function phone(name, opts = {}) {
   if (opts.noWs) await page.addInitScript(() => { delete window.WebSocket; });
   await page.addInitScript(() => { let v = 'visible'; Object.defineProperty(document, 'visibilityState', { get: () => v }); window.__setVis = (x) => { v = x; document.dispatchEvent(new Event('visibilitychange')); };
     window.__log = []; const mo = new MutationObserver(() => { const s = !!document.getElementById('g2Screen'); if (window.__scr && !s) window.__log.push('ZU ' + Date.now()); window.__scr = s; }); document.addEventListener('DOMContentLoaded', () => mo.observe(document.body, { childList: true })); });
-  await page.route('http://localhost:8787/**', async (route) => { if (net.httpDead) return route.abort(); if (net.httpDelay) await sleep(net.httpDelay * (0.5 + Math.random())); route.continue().catch(() => {}); });
+  await page.route('http://localhost:8787/**', async (route) => { if (net.httpDead) return route.abort(); if (net.sendFail > 0 && route.request().url().endsWith('/msg/send')) { net.sendFail--; return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); } if (net.httpDelay) await sleep(net.httpDelay * (0.5 + Math.random())); route.continue().catch(() => {}); });
   await page.routeWebSocket(/8787/, (ws) => {
     if (net.wsDead) { ws.close({ code: 1006 }); return; }
     const server = ws.connectToServer(); const s = { ws, server }; net.socks.push(s);
@@ -155,6 +155,9 @@ const S = {
   async wsstumm() { const { A, B } = await paar(); await beideOffen(A, B); const r = await spielen(A, B, TURNS, async (i) => { if (i === 6) A.net.wsMute = true; }); await gleich(A, B, 'wsstumm', 30000); await report(A, B, r); },
   /* ohne Echtzeit auf beiden (alter Weg) */
   async alt() { const { A, B } = await paar({ noWs: true }, { noWs: true }); await beideOffen(A, B); const r = await spielen(A, B, TURNS); await gleich(A, B, 'alt', 20000); await report(A, B, r); },
+  /* 3.81.1: ohne Echtzeit, und genau die Ankündigung des neuen Spiels geht verloren. Vorher sah A dann bis zu 30 s lang keine Würfe des Schatzes
+     (das „schaue zu“ kam vor dem Spiel an). Zufällig aufgefallen im Lauf vom 24.12.2026, hier fest nachgestellt. */
+  async startverlust() { const { A, B } = await paar({ noWs: true }, { noWs: true }); A.net.sendFail = 1; await beideOffen(A, B); ok(A.net.sendFail === 0, 'startverlust: eine Sendung ging verloren'); const r = await spielen(A, B, 10); await gleich(A, B, 'startverlust', 20000); await report(A, B, r); },
   /* Zuschauer legt das Handy kurz weg / wechselt die App (Bildschirm aus), kommt nach 5 s zurück */
   async hintergrund() { const { A, B } = await paar(); await beideOffen(A, B); const r = await spielen(A, B, TURNS, async (i, M, W) => { if (i % 5 === 3 && W.expectLive !== false) { await ev(W, () => __setVis('hidden')); W.expectLive = false; setTimeout(async () => { await ev(W, () => __setVis('visible')).catch(() => {}); await sleep(1500); W.expectLive = true; }, 5000); } }); await sleep(6000); await gleich(A, B, 'hintergrund', 30000); await report(A, B, r); },
   /* Handy lädt die App mitten im Spiel neu (Android räumt die App aus dem Speicher) */

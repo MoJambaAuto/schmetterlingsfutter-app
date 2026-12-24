@@ -44,7 +44,10 @@ ok(bp !== 'offen', 'ungültige Paar-ID abgewiesen');
 // Latenz und Vollständigkeit: 300 Frames mit 60/s
 const lat = []; B.ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.t === 'live') { const [i, t0] = m.body.split(':'); lat[+i] = performance.now() - +t0; } });
 for (let i = 0; i < 300; i++) { A.send({ t: 'live', body: i + ':' + performance.now() }); await sleep(16); }
-await sleep(300); const l = lat.filter((x) => x !== undefined);
+/* 24.12.2026: Geprüft wird, dass nichts verloren geht, nicht wie schnell der Rechner ist: bis zu 10 s auf die letzten Frames warten (vorher fest 0,3 s,
+   auf GitHub bei 1 s Rückstand rot: 287 von 300). Die Verzögerung steht in der Zeile darunter. */
+for (let k = 0; k < 100 && lat.filter((x) => x !== undefined).length < 300; k++) await sleep(100);
+const l = lat.filter((x) => x !== undefined);
 ok(l.length === 300, 'alle 300 Live-Frames angekommen (' + l.length + ')');
 console.log('  lokal ms: Median ' + pct(l, .5).toFixed(2) + ' · p95 ' + pct(l, .95).toFixed(2) + ' · max ' + pct(l, 1).toFixed(2));
 ok(!A.got.some((m) => m.t === 'live'), 'Live-Frames kommen nicht zum Absender zurück');

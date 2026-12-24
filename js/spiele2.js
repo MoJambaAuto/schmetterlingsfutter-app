@@ -277,7 +277,9 @@
     g.n++; g.updated = Date.now(); L.save(); livePending = null; /* echter Zug ersetzt wartende Live-Stände */
     if (g.mode === 'relay') {
       /* 3.48.3: eigenes Spiel geht als 'new', bis eine Sendung angekommen ist – sonst legt die App des Schatzes es nie an */
-      try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: g.turn, prize: g.prize, winner: g.winner || null, op: g.n === 1 || (g.mine && !g.annc) ? 'new' : 'move' }); g.annc = 1; g.unsent = false; L.save(); }
+      const spaet = opts && opts.retry && g.mine && !g.annc; /* 3.81.1: Ankündigung kam erst jetzt durch */
+      try { await sendGame(g, { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: g.st, turn: g.turn, prize: g.prize, winner: g.winner || null, op: g.n === 1 || (g.mine && !g.annc) ? 'new' : 'move' }); g.annc = 1; g.unsent = false; L.save();
+        if (spaet && curId === g.id && live2(g)) sendQuiet(g, 'watch'); /* 3.81.1: das erste „schaue zu“ kannte der Schatz noch keinem Spiel zuzuordnen */ }
       catch (e) { if (!(opts && opts.retry)) L.toast('📡 Kein Netz – dein Zug wird gesendet, sobald es wieder geht'); g.unsent = true; L.save(); unsentLater(); }
     }
     if (g.turn === 'done') finish(g);
@@ -1182,7 +1184,9 @@
   function sendQuiet(g, op, ev) { if (g.mode !== 'relay' || !on() || !ours(g)) return; const pr = g.pair; const o = { t: 'spiel', k: g.kind, id: g.id, n: g.n, st: op === 'live' ? JSON.parse(JSON.stringify(g.st)) : {}, turn: g.turn, op, live: true }; /* 3.47.1: Kopie – sonst tragen alle wartenden Nachrichten schon den Endstand */ if (ev) o.ev = ev;
     /* Nachbesserung 6: Eine wartende Sendung bleibt an die Verbindung gebunden, für die sie entstand – wechselt die Verbindung, bevor sie
        an der Reihe ist, fällt sie weg (geprüft unmittelbar vor dem Senden) */
-    if (op !== 'live') { liveChain = liveChain.then(() => { if (curPair() === pr) return P().send(o); }).catch(() => {}); return; }
+    if (op !== 'live') { liveChain = liveChain.then(() => { if (curPair() === pr) return P().send(o); }).catch(() => {
+      /* 3.81.1: Ging „schaue zu“ verloren, sah man ohne Echtzeit bis zur nächsten Meldung (30 s) keine Würfe – nach 3 s einmal nachholen */
+      if (op === 'watch' && !ev) setTimeout(() => { if (curId === g.id && live2(g) && document.visibilityState === 'visible') sendQuiet(g, 'watch', 1); }, 3000); }); return; }
     livePending = { o, pr }; livePump(); }
   /* 3.47.1: Live-Stände nie stapeln – höchstens einer unterwegs, einer wartet (der neueste); bei langsamem Netz entfallen Zwischenstände statt nachzuhängen */
   let livePending = null, liveSending = false;
