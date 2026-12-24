@@ -64,30 +64,6 @@ jobs:
     steps: *testschritte
   deploy:
     needs: [schnell, test]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - run: mkdir _site && rsync -a --exclude .git --exclude .github --exclude relay --exclude _site ./ _site/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      # 26.11.2026 (Claude): GitHub findet das eben hochgeladene Paket manchmal nicht sofort
-      # („No artifacts named github-pages“, 4 von 30 Läufen). Dann 30 s warten und einmal neu versuchen,
-      # statt dass die neue Version erst nach einem Handstart live geht.
-      - id: d
-        uses: actions/deploy-pages@v4
-        continue-on-error: true
-      - if: steps.d.outcome == 'failure'
-        run: sleep 30
-      - id: d2
-        if: steps.d.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+      - run: echo 'PROBE - hier würde veröffentlicht'
