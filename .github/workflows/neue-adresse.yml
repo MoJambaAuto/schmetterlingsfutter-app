@@ -1,27 +1,27 @@
-# Veröffentlicht die App unter app.schmetterlingsfutter.de (Repo MoJambaAuto/schmetterlingsfutter-app).
-# Im Ursprungs-Repo MoJambaAuto/schmetterlingsfutter läuft weiter GitHub Pages ohne eigene Domain
-# (mojambaauto.github.io/schmetterlingsfutter, für die Play-App) – dort wird dieser Job übersprungen.
-# WICHTIG: Diese Datei liegt in BEIDEN Repos. Jede Änderung in beide hochladen, auch wenn der Job nur im
-# App-Repo läuft – sonst sind die Repos nicht mehr inhaltsgleich (so geschehen am 26.11.2026, siehe README.md).
+# Veröffentlicht die App – aber nur, wenn vorher alle Tests grün sind (Sperre seit 24.12.2026, Ja von Mo am 24.12.2026).
+#   MoJambaAuto/schmetterlingsfutter-app → app.schmetterlingsfutter.de
+#   MoJambaAuto/schmetterlingsfutter     → mojambaauto.github.io/schmetterlingsfutter (für die Play-App)
+# Beide Repos brauchen unter Settings → Pages die Quelle „GitHub Actions“. Steht dort „Deploy from a branch“, geht jeder
+# Upload an der Sperre vorbei live.
+# Der Dienst (relay/) hängt NICHT an dieser Sperre: Den veröffentlicht Cloudflare selbst (siehe relay/README.md).
+# WICHTIG: Diese Datei liegt in BEIDEN Repos. Jede Änderung in beide hochladen – sonst sind die Repos nicht mehr
+# inhaltsgleich (so geschehen am 26.11.2026, siehe README.md).
 name: Neue Adresse (app.schmetterlingsfutter.de)
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('test-{0}', github.ref) || 'pages' }}
   cancel-in-progress: true
 jobs:
-  deploy:
-    if: github.repository == 'MoJambaAuto/schmetterlingsfutter-app'
+  schnell:
+    name: Code, Version, Testliste
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       # 3.51.0: Prüfschritt – bei Tippfehlern im Code oder uneinheitlicher Versionsnummer geht nichts live
@@ -29,6 +29,52 @@ jobs:
         run: for f in js/*.js js/vendor/*.js sw.js; do node --check "$f" || exit 1; done
       - name: Versionsnummer prüfen
         run: node .github/scripts/version.mjs --check
+      - name: Jede Testdatei eingetragen?
+        run: node .github/tests/alle.mjs --liste
+  # 24.12.2026: Tests in echten Browsern, Gruppen gleichzeitig auf eigenen Rechnern (siehe .github/tests/alle.mjs)
+  test:
+    name: Test ${{ matrix.gruppe }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        gruppe: [app-einzeln, app-themenreise, app-zu-zweit, app-koenigsflug-1, app-koenigsflug-2, app-koenigsflug-3, app-koenigsflug-4, app-sicherheit, mitteilungen, dienst, dienst-bremsen]
+    steps: &testschritte
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # zwei Tests holen sich eine alte App-Version aus der Versionsgeschichte
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .github/tests/package-lock.json
+      - run: npm ci --prefix .github/tests
+      - run: npx --prefix .github/tests playwright install --with-deps chromium
+      - run: node .github/tests/alle.mjs ${{ matrix.gruppe }}
+  # Zugang für ChatGPT und Claude: liest die Tages-Dateien live aus dem Netz. Rot heißt nachsehen, hält die App aber nicht auf,
+  # weil sonst eine Störung an anderer Stelle jedes Update blockieren würde.
+  assistenten:
+    name: Test assistenten (hält nicht auf)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        gruppe: [assistenten]
+    steps: *testschritte
+  deploy:
+    needs: [schnell, test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
       - run: mkdir _site && rsync -a --exclude .git --exclude .github --exclude relay --exclude _site ./ _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

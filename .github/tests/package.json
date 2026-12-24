@@ -1,0 +1,9 @@
+{
+  "name": "schmetterlingsfutter-tests",
+  "private": true,
+  "description": "Nur Werkzeuge für die Tests (feste Versionen). Die App selbst braucht keine Pakete.",
+  "dependencies": {
+    "playwright": "1.63.0",
+    "wrangler": "4.177.0"
+  }
+}

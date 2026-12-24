@@ -72,6 +72,9 @@ ok(s === 429 && r.error === 'limit', 'dritte neue Adresse am Tag gebremst');
 
 // 7) Minutenbremse (15 Lesezugriffe je Gerät und Minute) – Trennen bleibt immer möglich
 const [C] = await newPair();
+/* 24.12.2026: Der Dienst zählt je Uhr-Minute. Springt sie mitten in der Messung um, beginnt der Zähler neu und der Test wurde ohne Fehler im Dienst rot. */
+const ruhigeMinute = async () => { const rest = 60000 - (Date.now() % 60000); if (rest < 10000) await new Promise((w) => setTimeout(w, rest + 200)); };
+await ruhigeMinute();
 let slowAt = 0; for (let i = 1; i <= 20 && !slowAt; i++) { [s, r] = await post('/status', as(C), C.ip); if (s === 429) slowAt = i; }
 ok(slowAt === 16 && r.error === 'slow', 'Minutenbremse greift beim 16. Abruf (' + slowAt + ')');
 [s] = await post('/pair/leave', as(C), C.ip);
