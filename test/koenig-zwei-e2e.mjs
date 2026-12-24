@@ -97,8 +97,11 @@ async function spielen(A, B, turns, hook, kurz) {
       const m2 = await st(M);
       // Sieht der Schatz den Wurf live (gleiche Würfel sichtbar, bevor der Zug weitergeht)?
       let seen = false; const want = J(m2.roll);
-      for (let k = 0; k < 40 && !seen; k++) { const w2 = await st(W); if (w2.open && w2.seq >= m2.seq && (w2.seq > m2.seq || (J(w2.roll) === want && J(w2.dice) === want))) seen = true; else await sleep(100); }
-      if (seen) { liveRolls++; lat.push(Date.now() - t0); } else if (W.expectLive !== false) ok(false, 'Wurf #' + rolls + ' von ' + M.name + ' kam beim Schatz nicht innerhalb 4 s an (W: ' + J(await st(W).then((x) => ({ seq: x.seq, n: x.n, open: x.open, ws: x.ws, pon: x.pon, dice: x.dice }))) + ', M: seq ' + m2.seq + ' ws ' + m2.ws + ' pon ' + m2.pon + ')');
+      /* 24.12.2026: Mit Echtzeit auf beiden Handys 4 s. Ohne fragt die App nur alle 2,5 s nach (js/spiele2.js, liveStart), dazu kommt knapp 1 s Würfeln:
+         normal sind bis 3,5 s. Erwischt eine Abfrage den Wurf knapp nicht, kommt er mit der nächsten, also bis gut 6 s – dafür 8 s. */
+      const frist = m2.ws && m2.pon ? 4 : 8;
+      for (let k = 0; k < frist * 10 && !seen; k++) { const w2 = await st(W); if (w2.open && w2.seq >= m2.seq && (w2.seq > m2.seq || (J(w2.roll) === want && J(w2.dice) === want))) seen = true; else await sleep(100); }
+      if (seen) { liveRolls++; lat.push(Date.now() - t0); } else if (W.expectLive !== false) ok(false, 'Wurf #' + rolls + ' von ' + M.name + ' kam beim Schatz nicht innerhalb ' + frist + ' s an (W: ' + J(await st(W).then((x) => ({ seq: x.seq, n: x.n, open: x.open, ws: x.ws, pon: x.pon, dice: x.dice }))) + ', M: seq ' + m2.seq + ' ws ' + m2.ws + ' pon ' + m2.pon + ')');
       await sleep(900);
     } else {
       await ev(M, () => { const t = document.querySelectorAll('.kf-tg[data-mv]'); t[Math.floor(Math.random() * t.length)].dispatchEvent(new MouseEvent('click', { bubbles: true })); });
