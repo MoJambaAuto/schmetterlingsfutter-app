@@ -90,19 +90,24 @@ async function spielen(A, B, turns, hook, kurz) {
     const M = a.canRoll || a.mv ? A : b.canRoll || b.mv ? B : null; const W = M === A ? B : A, m = M === A ? a : b, w = M === A ? b : a;
     if (a.canRoll + !!a.mv && b.canRoll + !!b.mv) ok(false, 'BEIDE können gleichzeitig handeln: A ' + J({ t: a.turn, n: a.n, r: a.canRoll, mv: a.mv }) + ' B ' + J({ t: b.turn, n: b.n, r: b.canRoll, mv: b.mv }));
     if (!M) { if (kurz && Date.now() - lastAct > 3000) break; if (Date.now() - lastAct > (+process.env.HANG || 25000)) { ok(false, 'HÄNGT: niemand kann handeln seit ' + Math.round((Date.now() - lastAct) / 1000) + ' s. A ' + J({ me: a.me, turn: a.turn, n: a.n, phase: a.phase, open: a.open, unsent: a.unsent, pend: a.pend, ws: a.ws, wait: a.wait, msg: a.msg }) + ' B ' + J({ me: b.me, turn: b.turn, n: b.n, phase: b.phase, open: b.open, unsent: b.unsent, pend: b.pend, ws: b.ws, wait: b.wait, msg: b.msg })); break; } await sleep(250); continue; }
+    /* 24.12.2026: Ein weggelegtes Handy würfelt und zieht nicht (Szenario hintergrund): erst weiter, wenn es wieder an ist. Vorher tippte der Test
+       auch dort; der Wurf fiel dann genau in die Rückkehr und kam erst mit der nächsten Abfrage an – rot, obwohl kein Mensch so spielen kann. */
+    if (await ev(M, () => document.visibilityState === 'hidden')) { lastAct = Date.now(); await sleep(200); continue; }
     if (hook) await hook(acts, M, W);
     acts++; lastAct = Date.now();
     if (m.canRoll) {
       /* Ob der Wurf live ankommen muss, zählt im Moment des Wurfs: Ist der Schatz gerade weg (Szenario hintergrund), sieht er ihn erst 5 bis 7,5 s nach
          der Rückkehr. Bis 24.12.2026 wurde erst nach dem Warten gefragt; kam er währenddessen zurück, war der Test ohne neuen Fehler rot. */
       const liveNoetig = W.expectLive !== false;
+      const m0 = await st(M);
       rolls++; const t0 = Date.now(); await ev(M, () => document.querySelector('[data-roll]').click());
       const m2 = await st(M);
       // Sieht der Schatz den Wurf live (gleiche Würfel sichtbar, bevor der Zug weitergeht)?
       let seen = false; const want = J(m2.roll);
       /* 24.12.2026: Mit Echtzeit auf beiden Handys 4 s. Ohne fragt die App nur alle 2,5 s nach (js/spiele2.js, liveStart), dazu kommt knapp 1 s Würfeln:
          normal sind bis 3,5 s. Erwischt eine Abfrage den Wurf knapp nicht, kommt er mit der nächsten, also bis gut 6 s – dafür 8 s. */
-      const frist = !liveNoetig || (m2.ws && m2.pon) ? 4 : 8;
+      /* Kam die Echtzeit erst während des Wurfs zurück (vorher weg, danach da), ging er noch über das Postfach; abgefragt wird dann nur alle 7,5 s: 10 s. */
+      const frist = !liveNoetig || (m0.ws && m0.pon && m2.ws && m2.pon) ? 4 : m2.ws && m2.pon ? 10 : 8;
       for (let k = 0; k < frist * 10 && !seen; k++) { const w2 = await st(W); if (w2.open && w2.seq >= m2.seq && (w2.seq > m2.seq || (J(w2.roll) === want && J(w2.dice) === want))) seen = true; else await sleep(100); }
       if (seen) { liveRolls++; lat.push(Date.now() - t0); } else if (liveNoetig) ok(false, 'Wurf #' + rolls + ' von ' + M.name + ' kam beim Schatz nicht innerhalb ' + frist + ' s an (W: ' + J(await st(W).then((x) => ({ seq: x.seq, n: x.n, open: x.open, ws: x.ws, pon: x.pon, dice: x.dice }))) + ', M: seq ' + m2.seq + ' ws ' + m2.ws + ' pon ' + m2.pon + ')');
       await sleep(900);
