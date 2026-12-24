@@ -508,10 +508,23 @@
       </div>
     </section>
 
+    <!-- ===== Themenreise (3.81.0, js/themenreise.js) ===== -->
+    <section class="view" id="view-themenreise" data-area="us" aria-labelledby="nav-us">
+      <button type="button" class="back-row" data-back="us">‹ Wir</button>
+      <div class="view-title" id="trTitle"></div>
+      <div id="trBody"></div>
+    </section>
+
     <!-- ===== Wir (3.43.0) ===== -->
     <section class="view" id="view-us" data-area="us" aria-labelledby="nav-us">
       <div class="view-title">Wir</div>
       <div id="usHero" class="us-hero-box"></div>
+
+      <!-- 3.81.0: Themenreise (js/themenreise.js) -->
+      <div class="hub-h">Themenreise</div>
+      <div class="tiles one">
+        <button type="button" class="tile tr-tile" data-go="themenreise" id="trTile"><span class="tile-i">🌉</span><span class="tr-tile-t"><span class="tile-t">Nah trotz Ferne</span><span class="tr-tile-s">7 Tage für eure Fernbeziehung</span></span></button>
+      </div>
 
       <div class="hub-h">Unsere Zeit</div>
       <div class="tiles">
@@ -638,6 +651,8 @@
 <script src="js/partner.js"></script>
 <script src="js/naehe.js"></script>
 <script src="js/ritual.js"></script>
+<script src="js/themenreise-daten.js"></script>
+<script src="js/themenreise.js"></script>
 <script src="js/extra.js"></script>
 <script src="js/pfade.js"></script>
 <script src="js/reisen.js"></script>

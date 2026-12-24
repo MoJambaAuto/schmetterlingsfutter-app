@@ -20,6 +20,7 @@
     heide: ['Papillon in der Heide', 'papillon in der heide', view('play')], spaziergang: ['Falterspaziergang', 'falterspaziergang', view('play')], buehne: ['Bühne für Liebesgedichte', 'bühne', ruf('LZBU', 'open')], musik: ['Eure Liebeslieder', 'liebeslied', view('play', 'music')], orakel: ['Gänseblümchen-Orakel', 'orakel', view('play', 'oracle')],
     erleben: ['Gemeinsam erleben', 'gemeinsam erleben', ruf('LZRE', 'erleben')], wissen: ['Falter-Wissen', 'falter-wissen', ruf('LZWI', 'sheet')], helfen: ['Echten Faltern helfen', 'faltern helfen', ruf('LZWI', 'hilfe')], buch: ['Schmetterlingsbuch', 'schmetterlingsbuch', ruf('LZX', 'book')],
     gutscheine: ['Liebes-Gutscheine', 'gutschein', view('wishes', 'coupons')], lovemap: ['Love Map', 'love map', view('wishes', 'wishlist')], zeit: ['Unsere Zeit', 'unsere zeit', view('time', 'days')],
+    fernbeziehung: ['Themenreise „Nah trotz Ferne“ für Fernbeziehungen', 'nah trotz ferne', ruf('LZTR', 'open', 'fern')], /* 3.81.0 */
     spielen: ['Spiele für Paare', '', view('play')], schicken: ['Liebe Botschaften schicken', '', view('send')], wir: ['Alles für uns zwei', '', view('us')], heute: ['Schmetterlingsfutter', '', view('home')]
   };
   const q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -48,7 +49,7 @@
     if (best) return best;
     const v = document.documentElement.getAttribute('data-view') || 'home', sub = (document.querySelector('#view-play > .sub.active') || {}).id;
     if (v === 'play') return { 'sub-match': 'gleichklang', 'sub-gemeinsam': 'gemeinsam', 'sub-klartext': 'klartext', 'sub-music': 'musik', 'sub-oracle': 'orakel' }[sub] || 'spielen';
-    return { send: 'schicken', us: 'wir', time: 'zeit', wishes: 'lovemap' }[v] || 'heute';
+    return { send: 'schicken', us: 'wir', time: 'zeit', wishes: 'lovemap', themenreise: 'fernbeziehung' }[v] || 'heute';
   }
   function laden() {
     if (window.KREIS || document.querySelector('script[data-kreis]')) return;

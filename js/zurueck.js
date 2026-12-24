@@ -38,7 +38,7 @@
       const sub = document.querySelector('#view-play > .sub.active');
       if (sub && sub.id !== 'sub-spiele') { L.showSub('play', 'spiele'); if (window.LZG) window.LZG.renderHub(); window.scrollTo(0, 0); return true; }
     }
-    if (act('view-time') || act('view-wishes')) { L.showView('us'); return true; }
+    if (act('view-time') || act('view-wishes') || act('view-themenreise') /* 3.81.0 */) { L.showView('us'); return true; }
     if (act('view-settings')) { L.showView('home'); return true; }
     return false;
   }

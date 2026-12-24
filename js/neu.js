@@ -12,6 +12,7 @@
 
   /* Was ist neu – kurz, in Alltagssprache. Neueste zuerst. */
   D.news = [
+    { v: '3.81.0', items: ['🌉 Neu unter „Wir“: Themenreise „Nah trotz Ferne“ – 7 Tage mit Impuls, Frage und Übung für eure Fernbeziehung'] },
     { v: '3.80.0', items: ['🔔 Auf Wunsch sagt dir die App Bescheid, sobald dein Schatz deine Einladung annimmt'] },
     { v: '3.79.0', items: ['💌 Neu beim Verbinden: Einladung per Link schicken – dein Schatz braucht die App vorher nicht'] },
     { v: '3.77.0', items: ['💌 Neu unter ⚙️ → „Weitersagen“: Empfehlt Schmetterlingsfutter mit einem Tipp weiter', '⭐ In der Play-App: Schmetterlingsfutter bei Google Play bewerten'] },

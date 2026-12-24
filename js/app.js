@@ -172,7 +172,7 @@
   /* 3.43.0: fünf Reiter (Heute · Post · Schicken · Spielen · Wir), Einstellungen über das Zahnrad.
      Zeit und Wünsche sind Unterseiten von „Wir“; ihre alten Reiter-Knöpfe liegen verborgen in #navStash,
      damit Skripte, die sich an deren Klick hängen, weiter mitzeichnen. */
-  const TAB_OF = { home: 'home', post: 'post', send: 'send', play: 'play', us: 'us', time: 'us', wishes: 'us', settings: '' };
+  const TAB_OF = { home: 'home', post: 'post', send: 'send', play: 'play', us: 'us', time: 'us', wishes: 'us', themenreise: 'us' /* 3.81.0 */, settings: '' };
   function showView(name) {
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
     const tab = TAB_OF[name] !== undefined ? TAB_OF[name] : name;
@@ -646,6 +646,7 @@
     gift: () => { if (window.LZP) window.LZP.searchSheet(); },
     book: () => { if (window.LZX && window.LZX.book) window.LZX.book(); },
     pfade: () => { if (window.LZPF) window.LZPF.open('weiter'); }, /* 3.52.0: Liebespfade – laufende Route fortsetzen */
+    themenreise: () => { if (window.LZTR) window.LZTR.open(); }, /* 3.81.0: Themenreise unter „Wir“ */
     play: () => showView('play'), erleben: () => { if (window.LZRE) window.LZRE.erleben(); }, /* 3.55.0: drei Sorten Futter auf „Heute“ */
     news: () => { if (window.LZU && window.LZU.newsSheet) window.LZU.newsSheet(); },
     hilfe: () => { if (window.LZWI && window.LZWI.hilfe) window.LZWI.hilfe(); },

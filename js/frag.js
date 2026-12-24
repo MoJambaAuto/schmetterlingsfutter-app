@@ -91,6 +91,7 @@
     ['Wir', '🙏', 'Dankbarkeits-Notiz', 'danke dankbar dankbarkeit notiz', '', view('wishes', 'thanks')],
     ['Wir', '🦋', 'Euer Schmetterling', 'schmetterling futter fuettern raupe ei kokon schwarm punkte belohnung wachsen falter', 'Jede liebe Geste ist Futter. Er wächst für euch beide.', () => { L.showView('home'); const b = document.querySelector('#bflyCard [data-open]'); if (b) b.click(); }],
     ['Wir', '📅', 'Unsere Zeit', 'jahrestag tage zusammen meilenstein zaehler seit wann', '', view('time', 'days')],
+    ['Wir', '🌉', 'Themenreise „Nah trotz Ferne“: 7 Tage für eure Fernbeziehung', 'themenreise reise fernbeziehung distanz entfernung ferne weit weg wochenendbeziehung pendeln vermissen sehnsucht sieben tage impuls uebung forschung studie', '', () => { if (window.LZTR) window.LZTR.open('fern'); }], /* 3.81.0 */
     ['Wir', '💘', 'Anlässe und Erinnerungen', 'anlass anlaesse geburtstag valentinstag kalender erinnerung termin weihnachten geschenk', '', view('time', 'occasions')],
     ['Wir', '🗺️', 'Love Map', 'wunsch wuensche lieblingsdinge groesse traum notieren merken geschenkidee', '', view('wishes', 'wishlist')],
     ['Wir', '🎟️', 'Liebes-Gutscheine', 'gutschein gutscheine einloesen schenken', '', view('wishes', 'coupons')],

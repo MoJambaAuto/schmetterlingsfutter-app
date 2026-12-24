@@ -53,6 +53,8 @@
     pool.push({ key: 'oracle', text: 'Zupf mal am Gänseblümchen-Orakel 🌼', go: 'Los', run: () => { L.showView('play'); L.showSub('play', 'oracle'); } });
     pool.push({ key: 'klartext', text: 'Etwas Wichtiges sanft ansprechen? Klartext hilft 🕊️', go: 'Ansehen', run: () => { L.showView('play'); L.showSub('play', 'klartext'); } });
     pool.push({ key: 'music', text: 'Ein Lied für ' + name + '? 🎵', go: 'Los', run: () => { L.showView('play'); L.showSub('play', 'music'); } });
+    /* 3.81.0: Themenreise – höchstens dreimal, solange sie niemand begonnen hat (js/themenreise.js) */
+    if (window.LZTR && window.LZTR.flug) { const tr = window.LZTR.flug(); if (tr) pool.push(tr); }
     const last = S().flyLast; const choice = pool.filter((x) => x.key !== last);
     return choice.length ? choice[Math.floor(Math.random() * choice.length)] : null;
   }

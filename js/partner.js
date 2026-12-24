@@ -200,6 +200,7 @@
     const held = p.held; delete p.check; delete p.held; p.name = ''; L.save();
     if (held) { try { await handleIncoming(Object.assign(held, { t: 'hello' }), Date.now()); } catch (e) {} } /* wie ein erstes Hallo: übernehmen, eigene Angaben schicken */
     if (window.LZRI && window.LZRI.verbunden) { try { window.LZRI.verbunden(); } catch (e) {} } /* 3.79.0: Antwort auf die Frage des Tages, die auf die Verbindung gewartet hat */
+    if (window.LZTR && window.LZTR.verbunden) { try { window.LZTR.verbunden(); } catch (e) {} } /* 3.81.0: Antworten der Themenreise ebenso */
     L.save(); renderAll(); if (window.LZC) window.LZC.celebrate(P().partner && P().partner.name);
     if (window.LZX && window.LZX.syncSoon) window.LZX.syncSoon(); /* Futterstand ging vorher nicht raus */
     if (heldBack) { heldBack = false; setTimeout(() => L.toast('Was du vor dem Bestätigen senden wolltest, ist noch nicht raus – bitte jetzt nochmal senden.'), 1500); }
@@ -238,7 +239,7 @@
     if (unsure) { const only = {}; HELLO_OK.forEach((k) => { if (obj[k] !== undefined) only[k] = obj[k]; }); obj = only; } /* Nachbesserung 3: Positivliste zuletzt */
     const at = Date.now();
     const body = await encrypt(Object.assign({ at }, obj));
-    const quiet = (QUIET[obj.t] && !stups) || obj.live === true; /* 3.47.0: Live-Züge im offenen Spiel */
+    const quiet = (QUIET[obj.t] && !stups) || obj.live === true || obj.leise === true; /* 3.47.0: Live-Züge im offenen Spiel · 3.81.0: stiller Abgleich der Themenreise */
     const res = await post('/msg/send', quiet ? { body, quiet: true } : { body });
     if (!quiet && obj.t !== 'hello') { noteSent(obj, at); window.LZS && window.LZS.count('send:' + obj.t); }
     // jede Geste an den Schatz ist Futter für den gemeinsamen Schmetterling
@@ -998,7 +999,7 @@
   const KIND = {
     msg: ['💌', 'Botschaft'], pic: ['🎨', 'Bild'], jingle: ['🎶', 'Jingle'], coupon: ['🎟️', 'Gutschein'],
     match: ['🎯', 'Spiel'], game: ['🎲', 'Spiel'], spiel: ['🎲', 'Spiel'], falter: ['🦋', 'Falter'],
-    checkin: ['🌦️', 'Wetterbericht'], ritual: ['⏱️', 'Frage des Tages'], kapsel: ['⏳', 'Zeitkapsel'] /* 3.76.0 */, gift: ['🎁', 'Überraschung'], unknown: ['❔', 'Neue Art von Nachricht']
+    checkin: ['🌦️', 'Wetterbericht'], ritual: ['⏱️', 'Frage des Tages'], kapsel: ['⏳', 'Zeitkapsel'] /* 3.76.0 */, tr: ['🌉', 'Themenreise'] /* 3.81.0 */, gift: ['🎁', 'Überraschung'], unknown: ['❔', 'Neue Art von Nachricht']
   };
   const CAN_REPLY = { msg: 1, pic: 1, jingle: 1, coupon: 1 };
   const dayKey = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
@@ -1233,7 +1234,7 @@
     const b = $('btnSendPartner'); if (b) { b.classList.toggle('hidden', !on); b.setAttribute('aria-label', 'In die App von ' + partnerName() + ' schicken'); b.dataset.label = '💌 An ' + partnerName() + ' schicken'; }
     if (L.tidyMsg) L.tidyMsg();
   }
-  function renderAll() { flushSeen(); renderTabDots(); renderHomeCards(); renderSettingsCard(); renderSendButtons(); renderInboxBadge(); renderDecks(); renderPush(); if (window.LZN) window.LZN.render(); const pv = $('view-post'); if (pv && pv.classList.contains('active')) renderPost(); }
+  function renderAll() { flushSeen(); renderTabDots(); renderHomeCards(); renderSettingsCard(); renderSendButtons(); renderInboxBadge(); renderDecks(); renderPush(); if (window.LZN) window.LZN.render(); if (window.LZTR) window.LZTR.render(); /* 3.81.0 */ const pv = $('view-post'); if (pv && pv.classList.contains('active')) renderPost(); }
 
   /* ---------- Mitteilungen aufs Handy (Web Push ohne Inhalt) ----------
      Der Dienst stupst das Gerät nur an; was angekommen ist, holt die App wie immer selbst ab und entschlüsselt es. */
