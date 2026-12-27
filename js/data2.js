@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const D = window.LUZIFER_DATA;
-  D.version = '3.81.1';
+  D.version = '3.81.2';
   /* Grundton des Klavier-Samples fürs Liebeslied-Pad (audio/pad.wav), wird beim Einbau gemessen */
   D.padBase = 525.51;
 
@@ -811,8 +811,7 @@
     "Plattenspieler": 'B0GFG86MCK',
     "Rubbel Landkarte Deutschland Ausflüge": 'B0BNJ72C9G',
     "Sanduhr 10 Minuten": 'B0DZH6C4XJ',
-    "Thermosbecher to go": 'B09J5C155F',
-    "Sofatablett": 'B0FGVSPSJJ',
+    "Sofatablett": 'B0DDLH865P',
     "Partyspiel Erwachsene": 'B09T3K9ZC6',
     "Popcorn Becher Set": 'B0DGWWZ5X6',
     "Cocktail Set Zuhause": 'B0DPCNFB3X',
@@ -820,7 +819,6 @@
     "Nudelmaschine": 'B0B8DV6CK5',
     "Kopfhörer Splitter Klinke": 'B00LM0ZGK6',
     "Regenschirm groß Paar": 'B0BMJH2QBJ',
-    "Partnerhandschuhe": 'B07JMXDPC4',
     "Schürze Paar Set": 'B07NVHTJJ1',
     "Kuschelkissen groß": 'B0C4PVB5G6',
     "Badezusatz Set Entspannung": 'B09HXRGC14',
