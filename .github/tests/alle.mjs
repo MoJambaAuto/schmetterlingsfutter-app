@@ -17,7 +17,7 @@ const WRANGLER = path.join(MODULE, 'wrangler', 'bin', 'wrangler.js'), DIENST = '
 /* dienst: false = keiner nötig, sonst Zusatzangaben für wrangler dev. push: Test-Schlüssel für Mitteilungen.
    alt: ältere App-Version, gegen die der Test mitprüft (OLD_ROOT). args: Angaben für die Datei. */
 const GRUPPEN = {
-  'app-einzeln': { dienst: false, dateien: ['test/umzug-sicherheit-e2e.mjs', 'test/wuerfelwiese-e2e.mjs', 'test/weitersagen-e2e.mjs', 'test/zurueck-e2e.mjs'] },
+  'app-einzeln': { dienst: false, dateien: ['test/umzug-sicherheit-e2e.mjs', 'test/wuerfelwiese-e2e.mjs', 'test/weitersagen-e2e.mjs', 'test/zurueck-e2e.mjs', 'test/heute-breite-e2e.mjs'] },
   'app-themenreise': { dienst: false, dateien: ['test/themenreise-e2e.mjs'], alt: '3.80.0' },
   'app-zu-zweit': { dienst: [], dateien: ['test/einstieg-e2e.mjs', 'test/spielraum-e2e.mjs', 'test/koenig-e2e.mjs', 'test/wuerfelwiese-zwei-e2e.mjs'] },
   /* 11 Szenarien mit je gut einer Minute: vier Teile gleichzeitig */
